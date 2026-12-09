@@ -1,3 +1,13 @@
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDoevPgYKWL4IZDbQ7nJioiMLf2yjs6LKI",
+  authDomain: "skylark-africa-merchant.firebaseapp.com",
+  databaseURL: "https://skylark-africa-merchant-default-rtdb.firebaseio.com",
+  projectId: "skylark-africa-merchant",
+  storageBucket: "skylark-africa-merchant.firebasestorage.app",
+  messagingSenderId: "836845636656",
+  appId: "1:836845636656:web:c247dec71d86097848f1f5",
+  measurementId: "G-1GQC50TRWC"
+};
 const STORAGE_KEY_PRODUCTS = "quickpos_products_v1";
 const STORAGE_KEY_SALES = "quickpos_sales_v1";
 const STORAGE_KEY_SALE_ITEMS = "quickpos_sale_items_v1";
