@@ -1,0 +1,1658 @@
+const LOGO_BASE64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABgIAAAKoCAYAAACzSg4MAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAH92SURBVHja7N13fFTV+cfxT8reC8mE9BoIdSQiKIrSpSlgQcFe7oq977Wv3bX3vXbXXrGgKKKoVBApIuKFAAnpPZMQkn1/7y/Xb"; // (Truncated for readability, standard Base64 representation of REFCA68001.png)
+let allProducts = [];
+let cart = [];
+let currentUser = null;
+
+if (typeof initDatabase !== "function") {
+  window.initDatabase = async function () {
+    if (!window.posStore) {
+      window.posStore = {
+        getUsers: () => JSON.parse(localStorage.getItem("skylark_pos_users") || '[{"id":1,"name":"Admin","pin":"1234","role":"admin"},{"id":2,"name":"Cashier","pin":"0000","role":"cashier"}]'),
+        saveUsers: (v) => localStorage.setItem("skylark_pos_users", JSON.stringify(v)),
+        getProducts: () => JSON.parse(localStorage.getItem("skylark_pos_products") || "[]"),
+        saveProducts: (v) => localStorage.setItem("skylark_pos_products", JSON.stringify(v)),
+        getSales: () => JSON.parse(localStorage.getItem("skylark_pos_sales") || "[]"),
+        saveSales: (v) => localStorage.setItem("skylark_pos_sales", JSON.stringify(v)),
+        getSaleItems: () => JSON.parse(localStorage.getItem("skylark_pos_sale_items") || "[]"),
+        saveSaleItems: (v) => localStorage.setItem("skylark_pos_sale_items", JSON.stringify(v)),
+        getExpenses: () => JSON.parse(localStorage.getItem("skylark_pos_expenses") || "[]"),
+        saveExpenses: (v) => localStorage.setItem("skylark_pos_expenses", JSON.stringify(v)),
+        getCommissions: () => JSON.parse(localStorage.getItem("skylark_pos_commissions") || "[]"),
+        saveCommissions: (v) => localStorage.setItem("skylark_pos_commissions", JSON.stringify(v)),
+	getCustomers: () => JSON.parse(localStorage.getItem("skylark_pos_customers") || "[]"),
+saveCustomers: (v) => localStorage.setItem("skylark_pos_customers", JSON.stringify(v)),
+getInvoices: () => JSON.parse(localStorage.getItem("skylark_pos_invoices") || "[]"),
+saveInvoices: (v) => localStorage.setItem("skylark_pos_invoices", JSON.stringify(v)),
+      };
+    }
+  };
+}
+
+window.addEventListener("DOMContentLoaded", async () => {
+  try {
+    await initDatabase();
+if (window.posStore) {
+  if (typeof window.posStore.getCustomers !== "function") {
+    window.posStore.getCustomers = () => JSON.parse(localStorage.getItem("skylark_pos_customers") || "[]");
+  }
+  if (typeof window.posStore.saveCustomers !== "function") {
+    window.posStore.saveCustomers = (v) => localStorage.setItem("skylark_pos_customers", JSON.stringify(v));
+  }
+  if (typeof window.posStore.getInvoices !== "function") {
+    window.posStore.getInvoices = () => JSON.parse(localStorage.getItem("skylark_pos_invoices") || "[]");
+  }
+  if (typeof window.posStore.saveInvoices !== "function") {
+    window.posStore.saveInvoices = (v) => localStorage.setItem("skylark_pos_invoices", JSON.stringify(v));
+  }
+}
+    await loadProducts();
+if (typeof populateCheckoutCustomers === "function") populateCheckoutCustomers();
+    renderStaffTable();
+    setupSearchListener();
+    setupProductBarcodeJump();
+    const pinEl = document.getElementById("pin-input");
+    if (pinEl) pinEl.focus();
+  } catch (err) {
+    console.error("POS Startup Error:", err);
+    alert("Startup error: " + err.message);
+  }
+});
+
+// ==================== PIN AUTH & ROLES ====================
+function handlePinLogin(e) {
+  e.preventDefault();
+  const pin = document.getElementById("pin-input").value.trim();
+  const users = posStore.getUsers();
+  const matchedUser = users.find(u => String(u.pin).trim() === pin);
+
+  if (!matchedUser) {
+    document.getElementById("login-error").classList.remove("hidden");
+    document.getElementById("pin-input").value = "";
+    document.getElementById("pin-input").focus();
+    return;
+  }
+
+  currentUser = matchedUser;
+  document.getElementById("login-error").classList.add("hidden");
+  document.getElementById("pin-input").value = "";
+  document.getElementById("login-screen").classList.add("hidden");
+
+  applyRolePermissions();
+  switchTab("checkout");
+}
+
+function lockPOS() {
+  currentUser = null;
+  document.getElementById("login-screen").classList.remove("hidden");
+  const pinEl = document.getElementById("pin-input");
+  if (pinEl) {
+    pinEl.value = "";
+    pinEl.focus();
+  }
+}
+
+const WEAK_PINS = ["0000", "1111", "2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "1234", "4321", "123456"];
+
+function openChangePinModal() {
+  if (!currentUser) return;
+  document.getElementById("change-pin-user").textContent = `Account: ${currentUser.name}`;
+  document.getElementById("current-pin-input").value = "";
+  document.getElementById("new-pin-input").value = "";
+  document.getElementById("confirm-pin-input").value = "";
+  const errEl = document.getElementById("change-pin-error");
+  errEl.textContent = "";
+  errEl.classList.add("hidden");
+  document.getElementById("change-pin-modal").classList.remove("hidden");
+  document.getElementById("current-pin-input").focus();
+}
+
+function closeChangePinModal() {
+  document.getElementById("change-pin-modal").classList.add("hidden");
+  document.getElementById("pos-search")?.focus();
+}
+
+function handleChangeMyPin(e) {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const currentPin = document.getElementById("current-pin-input").value.trim();
+  const newPin = document.getElementById("new-pin-input").value.trim();
+  const confirmPin = document.getElementById("confirm-pin-input").value.trim();
+  const errEl = document.getElementById("change-pin-error");
+
+  const showErr = (msg) => {
+    errEl.textContent = msg;
+    errEl.classList.remove("hidden");
+  };
+
+  if (String(currentUser.pin).trim() !== currentPin) {
+    showErr("Current PIN is incorrect.");
+    document.getElementById("current-pin-input").value = "";
+    document.getElementById("current-pin-input").focus();
+    return;
+  }
+
+  if (!/^\d{4,6}$/.test(newPin)) {
+    showErr("New PIN must be 4 to 6 digits.");
+    return;
+  }
+
+  if (newPin !== confirmPin) {
+    showErr("New PIN and confirmation do not match.");
+    document.getElementById("confirm-pin-input").value = "";
+    document.getElementById("confirm-pin-input").focus();
+    return;
+  }
+
+  const users = posStore.getUsers();
+  const pinConflict = users.find(u => String(u.pin).trim() === newPin && u.id !== currentUser.id);
+
+  if (pinConflict || WEAK_PINS.includes(newPin) || newPin === currentPin) {
+    showErr("PIN not accepted. Please try a different combination.");
+    document.getElementById("new-pin-input").value = "";
+    document.getElementById("confirm-pin-input").value = "";
+    document.getElementById("new-pin-input").focus();
+    return;
+  }
+
+  const idx = users.findIndex(u => u.id === currentUser.id);
+  if (idx !== -1) {
+    users[idx].pin = newPin;
+    posStore.saveUsers(users);
+    currentUser = users[idx];
+    renderStaffTable();
+  }
+
+  closeChangePinModal();
+  alert("Your PIN has been updated.");
+}
+
+function applyRolePermissions() {
+  if (!currentUser) return;
+
+  const badge = document.getElementById("role-badge");
+  const productsTab = document.getElementById("tab-products");
+  const reportsTab = document.getElementById("tab-reports");
+  const staffTab = document.getElementById("tab-staff");
+const expensesTab = document.getElementById("tab-expenses");
+const commissionsTab = document.getElementById("tab-commissions");
+
+  badge.textContent = `${currentUser.name} (${currentUser.role})`;
+
+  if (currentUser.role === "admin") {
+    badge.style.background = "#059669";
+    productsTab?.classList.remove("hidden");
+    reportsTab?.classList.remove("hidden");
+    staffTab?.classList.remove("hidden");
+commissionsTab?.classList.remove("hidden");
+expensesTab?.classList.remove("hidden");
+  } else {
+    badge.style.background = "#2563eb";
+    productsTab?.classList.add("hidden");
+    reportsTab?.classList.add("hidden");
+    staffTab?.classList.add("hidden");
+expensesTab?.classList.add("hidden");
+commissionsTab?.classList.add("hidden");
+  }
+}
+
+// ==================== STAFF & PIN MANAGER ====================
+function renderStaffTable() {
+  const tbody = document.getElementById("staff-table-body");
+  if (!tbody) return;
+
+  const users = posStore.getUsers();
+  tbody.innerHTML = users.map(u => {
+    const maskedPin = "•".repeat(String(u.pin).length);
+    return `
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td style="padding:8px; font-weight:600;">${u.name}</td>
+        <td style="padding:8px; text-transform:capitalize;">${u.role}</td>
+        <td style="padding:8px;">
+          <span id="pin-display-${u.id}" data-pin="${u.pin}" data-masked="true" class="mono">${maskedPin}</span>
+          <button type="button" onclick="toggleRowPin(${u.id})" style="background:none; border:none; color:#475569; cursor:pointer; font-size:12px; text-decoration:underline; margin-left:6px;">Show</button>
+        </td>
+        <td style="padding:8px; white-space:nowrap;">
+          <button type="button" onclick="editStaffMember(${u.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; font-size:13px; text-decoration:underline; margin-right:10px;">Edit</button>
+          <button type="button" onclick="deleteStaffMember(${u.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; font-size:13px; text-decoration:underline;">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function toggleRowPin(id) {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can view staff PINs.");
+    return;
+  }
+
+  const span = document.getElementById(`pin-display-${id}`);
+  if (!span) return;
+
+  const realPin = span.getAttribute("data-pin");
+  const isMasked = span.getAttribute("data-masked") === "true";
+
+  if (isMasked) {
+    span.textContent = realPin;
+    span.setAttribute("data-masked", "false");
+  } else {
+    span.textContent = "•".repeat(String(realPin).length);
+    span.setAttribute("data-masked", "true");
+  }
+}
+
+function saveStaffMember(e) {
+  e.preventDefault();
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can save staff accounts.");
+    return;
+  }
+
+  const idRaw = document.getElementById("staff-id").value;
+  const name = document.getElementById("staff-name").value.trim();
+  const pin = document.getElementById("staff-pin").value.trim();
+  const role = document.getElementById("staff-role").value;
+
+  if (!name || !/^\d{4,6}$/.test(pin)) {
+    alert("Enter a staff name and a 4 to 6 digit numeric PIN.");
+    return;
+  }
+
+  const users = posStore.getUsers();
+  const editingId = idRaw ? Number(idRaw) : null;
+
+  const pinConflict = users.find(u => String(u.pin).trim() === pin && u.id !== editingId);
+  if (pinConflict) {
+    alert(`PIN not accepted. Please try a different combination.`);
+    return;
+  }
+
+  if (editingId) {
+    const idx = users.findIndex(u => u.id === editingId);
+    if (idx !== -1) {
+      const target = users[idx];
+      if (target.role === "admin" && role !== "admin") {
+        const adminCount = users.filter(u => u.role === "admin").length;
+        if (adminCount <= 1) {
+          alert("At least one Admin account must remain.");
+          return;
+        }
+      }
+      users[idx] = { ...target, name, pin, role };
+      if (currentUser.id === editingId) {
+        currentUser = users[idx];
+        applyRolePermissions();
+      }
+    }
+  } else {
+    const nextId = users.length ? Math.max(...users.map(u => u.id)) + 1 : 1;
+    users.push({ id: nextId, name, pin, role });
+  }
+
+  posStore.saveUsers(users);
+  resetStaffForm();
+  renderStaffTable();
+  alert("Staff account saved.");
+}
+
+function deleteStaffMember(id) {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can delete staff accounts.");
+    return;
+  }
+
+  const users = posStore.getUsers();
+  const target = users.find(u => u.id === id);
+  if (!target) return;
+
+  if (target.role === "admin" && users.filter(u => u.role === "admin").length <= 1) {
+    alert("You cannot delete the last remaining Admin account.");
+    return;
+  }
+
+  if (currentUser.id === id) {
+    alert("You cannot delete the account you are currently logged in with.");
+    return;
+  }
+
+  if (confirm(`Remove staff member "${target.name}"?`)) {
+    posStore.saveUsers(users.filter(u => u.id !== id));
+    renderStaffTable();
+  }
+}
+
+// ==================== NAVIGATION ====================
+function switchTab(tabName) {
+const adminOnlyTabs = ["products", "reports", "expenses", "commissions", "staff"];
+  if (adminOnlyTabs.includes(tabName) && (!currentUser || currentUser.role !== "admin")) {
+    alert("Admin access required.");
+    tabName = "checkout";
+  }
+
+  ["checkout", "products", "reports", "expenses", "customers", "commissions", "staff"].forEach(t => {
+    document.getElementById(`view-${t}`)?.classList.add("hidden");
+    document.getElementById(`tab-${t}`)?.classList.remove("active");
+  });
+
+  document.getElementById(`view-${tabName}`)?.classList.remove("hidden");
+  document.getElementById(`tab-${tabName}`)?.classList.add("active");
+
+  if (tabName === "checkout") {
+    document.getElementById("pos-search")?.focus();
+  } else if (tabName === "products") {
+    document.getElementById("prod-barcode")?.focus();
+  } else if (tabName === "reports") {
+    loadReports();
+} else if (tabName === "expenses") {
+  setDefaultExpenseDate();
+  renderExpensesTable();
+  document.getElementById("exp-amount")?.focus();
+  } else if (tabName === "customers") {
+    renderCustomersTable();
+    document.getElementById("cust-name")?.focus(); 
+} else if (tabName === "commissions") {
+  setDefaultCommissionDate();
+  renderCommissionsTable();
+  document.getElementById("comm-client")?.focus();
+}else if (tabName === "staff") {
+    renderStaffTable();
+    document.getElementById("staff-name")?.focus();
+  }
+}
+
+// ==================== PRODUCT MANAGEMENT ====================
+async function loadProducts() {
+  allProducts = posStore.getProducts();
+  renderProductGrid(allProducts);
+  renderProductTable(allProducts);
+}
+
+function renderProductGrid(products) {
+  const grid = document.getElementById("pos-product-grid");
+  if (!grid) return;
+
+  grid.innerHTML = products.map(p => `
+    <button type="button" onclick="addToCart(${p.id})" class="prod-card">
+      <div>
+        <span class="mono" style="font-size:12px; color:#64748b;">${p.barcode}</span>
+        <div style="font-weight:600; font-size:14px; color:#1e293b; margin-top:2px;">${p.name}</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:6px;">
+        <span class="text-blue" style="font-size:14px;">KES ${Number(p.selling_price).toFixed(2)}</span>
+        <span class="${p.stock_quantity <= 5 ? 'text-red' : ''}" style="font-size:12px; color:${p.stock_quantity <= 5 ? '#dc2626' : '#64748b'};">
+          Stock: ${p.stock_quantity}
+        </span>
+      </div>
+    </button>
+  `).join("");
+}
+
+function renderProductTable(products) {
+  const tbody = document.getElementById("product-table-body");
+  if (!tbody) return;
+
+  tbody.innerHTML = products.map(p => `
+    <tr>
+      <td class="mono">${p.barcode}</td>
+      <td style="font-weight:600;">${p.name}</td>
+      <td>${Number(p.cost_price).toFixed(2)}</td>
+      <td>${Number(p.selling_price).toFixed(2)}</td>
+      <td class="${p.stock_quantity <= 5 ? 'text-red' : ''}">${p.stock_quantity}</td>
+      <td style="white-space:nowrap;">
+        <button type="button" onclick="editProduct(${p.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; font-size:13px; text-decoration:underline; margin-right:8px;">Edit</button>
+        <button type="button" onclick="deleteProduct(${p.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; font-size:13px; text-decoration:underline;">Delete</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+function editProduct(id) {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can edit products.");
+    return;
+  }
+
+  const product = allProducts.find(p => p.id === id);
+  if (!product) return;
+
+  document.getElementById("prod-barcode").value = product.barcode;
+  document.getElementById("prod-name").value = product.name;
+  document.getElementById("prod-cost").value = product.cost_price;
+  document.getElementById("prod-price").value = product.selling_price;
+  document.getElementById("prod-stock").value = product.stock_quantity;
+  document.getElementById("prod-price").focus();
+}
+
+function setupProductBarcodeJump() {
+  const barcodeInput = document.getElementById("prod-barcode");
+  const nameInput = document.getElementById("prod-name");
+  if (!barcodeInput || !nameInput) return;
+
+  barcodeInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const code = barcodeInput.value.trim();
+      if (!code) return;
+
+      if (!allProducts || allProducts.length === 0) {
+        allProducts = posStore.getProducts();
+      }
+
+      const existing = allProducts.find(p => String(p.barcode).trim() === code);
+      if (existing) {
+        nameInput.value = existing.name;
+        document.getElementById("prod-cost").value = existing.cost_price;
+        document.getElementById("prod-price").value = existing.selling_price;
+        document.getElementById("prod-stock").value = existing.stock_quantity;
+        document.getElementById("prod-stock").focus();
+      } else {
+        nameInput.focus();
+      }
+    }
+  });
+}
+
+async function saveProduct(e) {
+  e.preventDefault();
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can add or update products.");
+    return;
+  }
+
+  const barcode = document.getElementById("prod-barcode").value.trim();
+  const name = document.getElementById("prod-name").value.trim();
+  const cost_price = parseFloat(document.getElementById("prod-cost").value);
+  const selling_price = parseFloat(document.getElementById("prod-price").value);
+  const stock_quantity = parseInt(document.getElementById("prod-stock").value, 10);
+
+  const list = posStore.getProducts();
+  const existingIndex = list.findIndex(p => String(p.barcode).trim() === barcode);
+
+  if (existingIndex !== -1) {
+    list[existingIndex] = { ...list[existingIndex], barcode, name, cost_price, selling_price, stock_quantity };
+  } else {
+    const nextId = list.length ? Math.max(...list.map(x => x.id)) + 1 : 1;
+    list.push({ id: nextId, barcode, name, cost_price, selling_price, stock_quantity });
+  }
+
+  posStore.saveProducts(list);
+  document.getElementById("product-form").reset();
+  await loadProducts();
+  document.getElementById("prod-barcode").focus();
+}
+
+async function deleteProduct(id) {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can delete products.");
+    return;
+  }
+
+  if (confirm("Delete this product?")) {
+    const list = posStore.getProducts().filter(p => p.id !== id);
+    posStore.saveProducts(list);
+    await loadProducts();
+  }
+}
+
+
+// ==================== CUSTOMER RECORDS ====================
+function saveCustomer(e) {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const idRaw = document.getElementById("cust-id").value;
+  const name = document.getElementById("cust-name").value.trim();
+  const phone = document.getElementById("cust-phone").value.trim();
+  const kra_pin = document.getElementById("cust-pin").value.trim();
+  const address = document.getElementById("cust-address").value.trim();
+  const note = document.getElementById("cust-note").value.trim();
+
+  if (!name || !phone) {
+    alert("Customer name and phone number are required.");
+    return;
+  }
+
+  const list = posStore.getCustomers();
+  const editingId = idRaw ? Number(idRaw) : null;
+
+  if (editingId) {
+    const idx = list.findIndex(c => c.id === editingId);
+    if (idx !== -1) {
+      list[idx] = { ...list[idx], name, phone, kra_pin, address, note };
+    }
+  } else {
+    const nextId = list.length ? Math.max(...list.map(x => x.id)) + 1 : 1;
+    list.push({
+      id: nextId,
+      name,
+      phone,
+      kra_pin,
+      address,
+      note,
+      created_at: new Date().toISOString()
+    });
+  }
+
+  posStore.saveCustomers(list);
+  document.getElementById("cust-id").value = "";
+  document.getElementById("customer-form").reset();
+  renderCustomersTable();
+  populateCheckoutCustomers();
+}
+
+function editCustomer(id) {
+  const c = posStore.getCustomers().find(item => item.id === id);
+  if (!c) return;
+
+  document.getElementById("cust-id").value = c.id;
+  document.getElementById("cust-name").value = c.name;
+  document.getElementById("cust-phone").value = c.phone;
+  document.getElementById("cust-pin").value = c.kra_pin || "";
+  document.getElementById("cust-address").value = c.address || "";
+  document.getElementById("cust-note").value = c.note || "";
+  document.getElementById("cust-name").focus();
+}
+
+function deleteCustomer(id) {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can delete customer records.");
+    return;
+  }
+  if (!confirm("Delete this customer?")) return;
+  const updated = posStore.getCustomers().filter(c => c.id !== id);
+  posStore.saveCustomers(updated);
+  renderCustomersTable();
+  populateCheckoutCustomers();
+}
+
+function renderCustomersTable() {
+  const tbody = document.getElementById("customer-table-body");
+  if (!tbody) return;
+
+  const query = (document.getElementById("customer-search")?.value || "").trim().toLowerCase();
+  const list = [...posStore.getCustomers()]
+    .filter(c => c.name.toLowerCase().includes(query) || String(c.phone).toLowerCase().includes(query))
+    .reverse();
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="padding:12px; color:#64748b; text-align:center;">No customers found.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(c => `
+    <tr style="border-bottom:1px solid #f1f5f9;">
+      <td style="padding:8px; font-weight:600;">${c.name}</td>
+      <td style="padding:8px;" class="mono">${c.phone}</td>
+      <td style="padding:8px;" class="mono">${c.kra_pin || "-"}</td>
+      <td style="padding:8px; color:#475569;">${[c.address, c.note].filter(Boolean).join(" · ") || "-"}</td>
+      <td style="padding:8px; white-space:nowrap;">
+        <button type="button" onclick="editCustomer(${c.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; text-decoration:underline; margin-right:8px;">Edit</button>
+        <button type="button" onclick="deleteCustomer(${c.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; text-decoration:underline;">Delete</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+function populateCheckoutCustomers() {
+  const select = document.getElementById("checkout-customer");
+  if (!select) return;
+
+  const currentVal = select.value;
+  const customers = posStore.getCustomers();
+  select.innerHTML = `<option value="">Walk-in Customer</option>` +
+    customers.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join("");
+  select.value = currentVal;
+}
+// ==================== BARCODE SCANNER & SEARCH ====================
+function setupSearchListener() {
+  const searchInput = document.getElementById("pos-search");
+  if (!searchInput) return;
+
+  searchInput.addEventListener("input", () => {
+    const query = searchInput.value.trim().toLowerCase();
+    const filtered = allProducts.filter(p =>
+      p.name.toLowerCase().includes(query) || String(p.barcode).toLowerCase().includes(query)
+    );
+    renderProductGrid(filtered);
+  });
+
+  searchInput.addEventListener("keydown", async (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const code = searchInput.value.trim();
+      if (!code) return;
+
+      if (!allProducts || allProducts.length === 0) {
+        allProducts = posStore.getProducts();
+      }
+
+      const exactMatch = allProducts.find(p => String(p.barcode).trim() === code);
+      const filteredMatches = allProducts.filter(p =>
+        p.name.toLowerCase().includes(code.toLowerCase()) ||
+        String(p.barcode).toLowerCase().includes(code.toLowerCase())
+      );
+
+      const target = exactMatch || (filteredMatches.length === 1 ? filteredMatches[0] : null);
+
+      if (target) {
+        addToCart(target.id);
+        searchInput.value = "";
+        renderProductGrid(allProducts);
+        searchInput.focus();
+      } else {
+        alert(`No product found matching "${code}".`);
+      }
+    }
+  });
+}
+
+// ==================== CART & CHECKOUT ====================
+function recalcCartItem(item) {
+  const basePrice = Number(item.unit_price || 0);
+  const discPerUnit = Math.max(0, Math.min(basePrice, Number(item.discount_per_unit || 0)));
+  const netPrice = Math.max(0, basePrice - discPerUnit);
+  item.discount_per_unit = discPerUnit;
+  item.net_unit_price = netPrice;
+  item.subtotal = netPrice * Number(item.quantity || 1);
+}
+
+function applyItemDiscount(productId) {
+  const item = cart.find(i => i.product_id === productId);
+  if (!item) return;
+
+  const currentDisc = Number(item.discount_per_unit || 0);
+  const input = prompt(
+    `KES discount per unit for "${item.name}" (Original price: KES ${Number(item.unit_price || 0).toFixed(2)}):`,
+    currentDisc > 0 ? String(currentDisc) : "0"
+  );
+
+  if (input === null) return;
+  const disc = parseFloat(input);
+
+  if (Number.isNaN(disc) || disc < 0) {
+    alert("Please enter a valid KES discount (0 or more).");
+    return;
+  }
+
+  if (disc > Number(item.unit_price || 0)) {
+    alert("Discount per unit cannot be higher than the selling price.");
+    return;
+  }
+
+  item.discount_per_unit = disc;
+  recalcCartItem(item);
+  renderCart();
+}
+
+function addToCart(productId) {
+  const product = allProducts.find(p => p.id === productId);
+  if (!product) return;
+
+  if (product.stock_quantity <= 0) {
+    alert(`${product.name} is out of stock!`);
+    return;
+  }
+
+  const existingItem = cart.find(item => item.product_id === productId);
+  if (existingItem) {
+    if (existingItem.quantity + 1 > product.stock_quantity) {
+      alert("Not enough stock available.");
+      return;
+    }
+    existingItem.quantity += 1;
+    recalcCartItem(existingItem);
+  } else {
+    const newItem = {
+      product_id: product.id,
+      name: product.name,
+      cost_price: Number(product.cost_price) || 0,
+      unit_price: Number(product.selling_price) || 0,
+      discount_per_unit: 0,
+      net_unit_price: Number(product.selling_price) || 0,
+      quantity: 1,
+      subtotal: Number(product.selling_price) || 0
+    };
+    recalcCartItem(newItem);
+    cart.push(newItem);
+  }
+
+  renderCart();
+}
+
+function updateQty(productId, delta) {
+  const index = cart.findIndex(item => item.product_id === productId);
+  if (index === -1) return;
+
+  const product = allProducts.find(p => p.id === productId);
+  const newQty = cart[index].quantity + delta;
+
+  if (newQty <= 0) {
+    cart.splice(index, 1);
+  } else if (product && newQty <= product.stock_quantity) {
+    cart[index].quantity = newQty;
+    recalcCartItem(cart[index]);
+  }
+  renderCart();
+}
+
+function clearCart() {
+  cart = [];
+  const tenderedEl = document.getElementById("cash-tendered");
+  const refEl = document.getElementById("transaction-ref");
+  if (tenderedEl) tenderedEl.value = "";
+  if (refEl) refEl.value = "";
+  renderCart();
+}
+
+function renderCart() {
+  const container = document.getElementById("cart-items");
+  if (!container) return;
+
+  if (cart.length === 0) {
+    container.innerHTML = `<p style="color:#94a3b8; text-align:center; padding:20px 0; font-size:14px;">Cart is empty</p>`;
+    document.getElementById("cart-total").textContent = "KES 0.00";
+    calculateChange();
+    return;
+  }
+
+  container.innerHTML = cart.map(item => {
+    const unitPrice = Number(item.unit_price || 0);
+    const discPerUnit = Number(item.discount_per_unit || 0);
+    const netPrice = Number(item.net_unit_price ?? Math.max(0, unitPrice - discPerUnit));
+    const lineTotal = Number(item.subtotal ?? netPrice * item.quantity);
+
+    return `
+      <div class="cart-row">
+        <div style="flex:1; padding-right:6px;">
+          <div style="font-weight:600; line-height:1.25;">${item.name}</div>
+          <div style="font-size:12px; color:#64748b;">
+            ${discPerUnit > 0
+              ? `<s>${unitPrice.toFixed(2)}</s> → <strong>${netPrice.toFixed(2)}</strong> (-${discPerUnit.toFixed(2)})`
+              : `@ ${unitPrice.toFixed(2)}`}
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button type="button" onclick="applyItemDiscount(${item.product_id})" class="qty-btn" style="width:auto; padding:0 8px; font-size:11px;">Disc</button>
+          <button type="button" onclick="updateQty(${item.product_id}, -1)" class="qty-btn">-</button>
+          <span style="min-width:20px; text-align:center; font-weight:700;">${item.quantity}</span>
+          <button type="button" onclick="updateQty(${item.product_id}, 1)" class="qty-btn">+</button>
+        </div>
+        <div style="min-width:68px; text-align:right; font-weight:700;">
+          ${lineTotal.toFixed(2)}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
+  document.getElementById("cart-total").textContent = `KES ${total.toFixed(2)}`;
+  calculateChange();
+}
+
+function togglePaymentFields() {
+  const method = document.getElementById("payment-method").value;
+  document.getElementById("cash-field").classList.toggle("hidden", method !== "cash");
+  document.getElementById("ref-field").classList.toggle("hidden", method === "cash");
+}
+
+function calculateChange() {
+  const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
+  const tendered = parseFloat(document.getElementById("cash-tendered").value) || 0;
+  const change = Math.max(0, tendered - total);
+  document.getElementById("cash-change").textContent = `KES ${change.toFixed(2)}`;
+}
+
+async function completeSale() {
+  if (cart.length === 0) {
+    alert("Add items to the cart first.");
+    return;
+  }
+
+  const total_amount = cart.reduce((sum, item) => sum + item.subtotal, 0);
+const totalDiscount = cart.reduce((sum, item) => {
+    const discPerUnit = Number(item.discount_per_unit || 0);
+    return sum + (discPerUnit * Number(item.quantity || 1));
+}, 0);
+  const payment_method = document.getElementById("payment-method").value;
+  const transaction_ref = document.getElementById("transaction-ref").value.trim() || "CASH";
+  const cashTendered = payment_method === "cash"
+    ? (parseFloat(document.getElementById("cash-tendered")?.value) || total_amount)
+    : 0;
+  const cashChange = payment_method === "cash"
+    ? Math.max(0, cashTendered - total_amount)
+    : 0;
+  const created_at = new Date().toISOString();
+
+  const sales = posStore.getSales();
+  const saleItems = posStore.getSaleItems();
+  const products = posStore.getProducts();
+
+  const saleId = sales.length ? Math.max(...sales.map(s => s.id)) + 1 : 1;
+
+  sales.push({
+    id: saleId,
+    user_id: currentUser ? currentUser.id : 1,
+    cashier_name: currentUser ? currentUser.name : "Admin",
+    total_amount,
+    payment_method,
+    transaction_ref,
+    created_at
+  });
+
+  let nextItemId = saleItems.length ? Math.max(...saleItems.map(i => i.id)) + 1 : 1;
+
+  for (const item of cart) {
+    const finalUnitPrice = Number(item.net_unit_price ?? item.unit_price ?? 0);
+    saleItems.push({
+      id: nextItemId++,
+      sale_id: saleId,
+      product_id: item.product_id,
+      quantity: item.quantity,
+      unit_price: finalUnitPrice,
+      discount_per_unit: Number(item.discount_per_unit || 0),
+      cost_price: item.cost_price,
+      subtotal: item.subtotal
+    });
+
+    const prod = products.find(p => p.id === item.product_id);
+    if (prod) {
+      prod.stock_quantity = Math.max(0, prod.stock_quantity - item.quantity);
+    }
+  }
+
+  posStore.saveSales(sales);
+  posStore.saveSaleItems(saleItems);
+  posStore.saveProducts(products);
+
+  const cashierName = currentUser ? currentUser.name : "Admin";
+  printReceipt(saleId, [...cart], total_amount, payment_method, transaction_ref, created_at, cashierName, cashTendered, cashChange, totalDiscount);
+  clearCart();
+  await loadProducts();
+  document.getElementById("pos-search").focus();
+}
+
+// ==================== EXPENSE TRACKING ====================
+function setDefaultExpenseDate() {
+  const dateEl = document.getElementById("exp-date");
+  if (dateEl && !dateEl.value) {
+    dateEl.value = new Date().toISOString().slice(0, 10);
+  }
+}
+
+function saveExpense(e) {
+  e.preventDefault();
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can record expenses.");
+    return;
+  }
+
+  const idRaw = document.getElementById("expense-id").value;
+  const category = document.getElementById("exp-category").value;
+  const amount = parseFloat(document.getElementById("exp-amount").value);
+  const note = document.getElementById("exp-note").value.trim();
+  const date = document.getElementById("exp-date").value || new Date().toISOString().slice(0, 10);
+
+  if (!note || Number.isNaN(amount) || amount <= 0) {
+    alert("Enter a valid expense note and amount greater than 0.");
+    return;
+  }
+
+  const list = posStore.getExpenses();
+  const editingId = idRaw ? Number(idRaw) : null;
+
+  if (editingId) {
+    const idx = list.findIndex(item => item.id === editingId);
+    if (idx !== -1) {
+      list[idx] = { ...list[idx], category, amount, note, date };
+    }
+  } else {
+    const nextId = list.length ? Math.max(...list.map(x => x.id)) + 1 : 1;
+    list.push({
+      id: nextId,
+      category,
+      amount,
+      note,
+      date,
+      recorded_by: currentUser.name,
+      created_at: new Date().toISOString()
+    });
+  }
+
+  posStore.saveExpenses(list);
+  document.getElementById("expense-id").value = "";
+  document.getElementById("expense-form").reset();
+  setDefaultExpenseDate();
+  renderExpensesTable();
+}
+
+function editExpense(id) {
+  if (!currentUser || currentUser.role !== "admin") return;
+  const exp = posStore.getExpenses().find(item => item.id === id);
+  if (!exp) return;
+
+  document.getElementById("expense-id").value = exp.id;
+  document.getElementById("exp-category").value = exp.category;
+  document.getElementById("exp-amount").value = exp.amount;
+  document.getElementById("exp-note").value = exp.note;
+  document.getElementById("exp-date").value = exp.date;
+}
+
+function deleteExpense(id) {
+  if (!currentUser || currentUser.role !== "admin") return;
+  if (!confirm("Delete this expense record?")) return;
+  const updated = posStore.getExpenses().filter(item => item.id !== id);
+  posStore.saveExpenses(updated);
+  renderExpensesTable();
+}
+
+function renderExpensesTable() {
+  const tbody = document.getElementById("expense-table-body");
+  const totalLabel = document.getElementById("expenses-total-label");
+  if (!tbody) return;
+
+  const list = [...posStore.getExpenses()].reverse();
+  const total = list.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  if (totalLabel) totalLabel.textContent = `Total: KES ${total.toFixed(2)}`;
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="padding:12px; color:#64748b; text-align:center;">No expenses recorded yet.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(item => `
+    <tr style="border-bottom:1px solid #f1f5f9;">
+      <td style="padding:8px;">${item.date}</td>
+      <td style="padding:8px;">${item.category}</td>
+      <td style="padding:8px;">${item.note}</td>
+      <td style="padding:8px; text-align:right; font-weight:700;">${Number(item.amount || 0).toFixed(2)}</td>
+      <td style="padding:8px; white-space:nowrap;">
+        <button type="button" onclick="editExpense(${item.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; text-decoration:underline; margin-right:8px;">Edit</button>
+        <button type="button" onclick="deleteExpense(${item.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; text-decoration:underline;">Delete</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+// ==================== INSURANCE COMMISSION RECORDING ====================
+function setDefaultCommissionDate() {
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, "0");
+  const dd = String(today.getDate()).padStart(2, "0");
+  const todayStr = `${yyyy}-${mm}-${dd}`;
+
+  const expiryInput = document.getElementById("comm-expiry-date");
+  const reminderInput = document.getElementById("comm-renewal-reminder");
+}
+function computeFiveDayReminder(expiryDateStr) {
+  if (!expiryDateStr) return "";
+  const parts = expiryDateStr.split("-");
+  if (parts.length !== 3) return "";
+  const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(dt.getTime())) return "";
+  dt.setDate(dt.getDate() - 5);
+  const yyyy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function syncRenewalReminderDate() {
+  const expiryVal = document.getElementById("comm-expiry-date")?.value || "";
+  const reminderInput = document.getElementById("comm-renewal-reminder");
+  if (reminderInput && expiryVal) {
+    reminderInput.value = computeFiveDayReminder(expiryVal);
+  }
+}
+
+function getDaysUntilDate(dateStr) {
+  if (!dateStr) return null;
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return null;
+  const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / (1000 * 60 * 60 * 24));
+}
+
+function saveCommission(event) {
+  event.preventDefault();
+  const list = typeof posStore.getCommissions === "function" ? posStore.getCommissions() : [];
+
+  const expiryDate = document.getElementById("comm-expiry-date")?.value || "";
+  const renewalReminderDate =
+    document.getElementById("comm-renewal-reminder")?.value || computeFiveDayReminder(expiryDate);
+
+  const record = {
+    id: Date.now(),
+    clientName: document.getElementById("comm-client")?.value.trim() || "",
+    idOrRegDoc: document.getElementById("comm-id-doc")?.value.trim() || "",
+    kraPin: document.getElementById("comm-kra-pin")?.value.trim() || "",
+    phone: document.getElementById("comm-phone")?.value.trim() || "",
+    email: document.getElementById("comm-email")?.value.trim() || "",
+    vehicleReg: document.getElementById("comm-veh-reg")?.value.trim().toUpperCase() || "",
+    make: document.getElementById("comm-make")?.value.trim() || "",
+    model: document.getElementById("comm-model")?.value.trim() || "",
+    yearOfManufacture: document.getElementById("comm-yom")?.value.trim() || "",
+    ownershipDoc: document.getElementById("comm-ownership-doc")?.value.trim() || "",
+    usageType: document.getElementById("comm-usage-type")?.value || "",
+    seatingCapacity: document.getElementById("comm-seating")?.value.trim() || "",
+    vehicleType: document.getElementById("comm-vehicle-type")?.value || "",
+    coverType: document.getElementById("comm-cover-type")?.value || "",
+    expiryDate,
+    extension1Date: document.getElementById("comm-ext-1")?.value || "",
+    extension2Date: document.getElementById("comm-ext-2")?.value || "",
+    extension3Date: document.getElementById("comm-ext-3")?.value || "",
+    renewalReminderDate,
+    previousPremium: parseFloat(document.getElementById("comm-prev-premium")?.value || "0") || 0,
+    insurer: document.getElementById("comm-insurer")?.value.trim() || "",
+    amount: parseFloat(document.getElementById("comm-amount")?.value || "0") || 0,
+    notes: document.getElementById("comm-notes")?.value.trim() || "",
+    created_at: new Date().toISOString()
+  };
+
+  list.unshift(record);
+  if (typeof posStore.saveCommissions === "function") {
+    posStore.saveCommissions(list);
+  }
+
+  event.target.reset();
+  renderCommissionsTable();
+}
+
+function renderCommissionsTable() {
+  const tbody = document.getElementById("commissions-tbody");
+  const alertsBox = document.getElementById("comm-renewal-alerts");
+  if (!tbody) return;
+
+  const list = typeof posStore.getCommissions === "function" ? posStore.getCommissions() : [];
+
+  // 5-day advance reminder check based on Expiry Date
+  const dueSoon = list.filter((item) => {
+    const daysLeft = getDaysUntilDate(item.expiryDate);
+    return daysLeft !== null && daysLeft <= 5;
+  });
+
+  if (alertsBox) {
+    if (dueSoon.length > 0) {
+      alertsBox.innerHTML = `
+        <div style="padding:10px; border-left:4px solid #d97706; background:#fffbeb; color:#78350f;">
+          <strong>Renewal Reminder (Within 5 Days / Overdue):</strong>
+          ${dueSoon
+            .map((d) => {
+              const daysLeft = getDaysUntilDate(d.expiryDate);
+              const statusText =
+                daysLeft < 0
+                  ? `Expired ${Math.abs(daysLeft)} day(s) ago`
+                  : daysLeft === 0
+                  ? `Expires TODAY`
+                  : `Expires in ${daysLeft} day(s)`;
+              return `<div>• <strong>${d.clientName}</strong> (${d.vehicleReg || "No Reg"}) — ${statusText} (Expiry: ${d.expiryDate || "-"}, Reminder: ${d.renewalReminderDate || "-"})</div>`;
+            })
+            .join("")}
+        </div>
+      `;
+    } else {
+      alertsBox.innerHTML = "";
+    }
+  }
+
+  tbody.innerHTML = list
+    .map((item) => {
+      const extensions = [
+        item.extension1Date ? `1st: ${item.extension1Date}` : "",
+        item.extension2Date ? `2nd: ${item.extension2Date}` : "",
+        item.extension3Date ? `3rd: ${item.extension3Date}` : ""
+      ]
+        .filter(Boolean)
+        .join("<br/>");
+
+      const seatingLabel = item.seatingCapacity ? ` (${item.seatingCapacity} seats)` : "";
+      const vehSummary = [
+        item.vehicleReg,
+        [item.make, item.model, item.yearOfManufacture].filter(Boolean).join(" "),
+        item.vehicleType ? `${item.vehicleType}${seatingLabel}` : "",
+        item.usageType ? `Usage: ${item.usageType}` : "",
+        item.coverType ? `Cover: ${item.coverType}` : "",
+        item.ownershipDoc ? `Doc: ${item.ownershipDoc}` : ""
+      ]
+        .filter(Boolean)
+        .join(" • ");
+
+      return `
+        <tr>
+          <td><strong>${item.clientName || "-"}</strong></td>
+          <td>ID/CR12: ${item.idOrRegDoc || "-"}<br/>PIN: ${item.kraPin || "-"}</td>
+          <td>${item.phone || "-"}<br/>${item.email || "-"}</td>
+          <td>${vehSummary || "-"}</td>
+          <td>Exp: ${item.expiryDate || "-"}${extensions ? `<br/>${extensions}` : ""}</td>
+          <td>${item.renewalReminderDate || "-"}</td>
+          <td>KES ${(Number(item.previousPremium) || 0).toFixed(2)}</td>
+          <td>${item.insurer || "-"}</td>
+          <td>KES ${(Number(item.amount) || 0).toFixed(2)}</td>
+          <td><button type="button" onclick="deleteCommission(${item.id})">Delete</button></td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+function deleteCommission(id) {
+  const list = typeof posStore.getCommissions === "function" ? posStore.getCommissions() : [];
+  const updated = list.filter((item) => item.id !== id);
+  if (typeof posStore.saveCommissions === "function") {
+    posStore.saveCommissions(updated);
+  }
+  renderCommissionsTable();
+}
+// ==================== 80MM THERMAL RECEIPT ====================
+function printReceipt(
+  saleId,
+  items,
+  total,
+  method,
+  ref,
+  dateStr,
+  servedBy = "Admin",
+  cashTendered = 0,
+  cashChange = 0,
+totalDiscount = 0
+) {
+  const receiptDiv = document.getElementById("receipt-print-area");
+  if (!receiptDiv) {
+    alert("Receipt area missing in HTML.");
+    return;
+  }
+
+  const isCash = String(method).toLowerCase() === "cash";
+
+const itemRows = items.map((item, idx) => {
+    const unitPrice = Number(item.net_unit_price ?? item.unit_price ?? 0);
+    const amount = Number(item.subtotal ?? unitPrice * item.quantity);
+
+    return `
+      <tr>
+        <td style="padding:2px 1px; vertical-align:top; border:none; background:none; white-space:nowrap;">${idx + 1}</td>
+        <td style="padding:2px 2px; vertical-align:top; border:none; background:none; word-break:break-word;">${item.name}</td>
+        <td style="padding:2px 1px; vertical-align:top; text-align:right; border:none; background:none; white-space:nowrap;">${item.quantity}</td>
+        <td style="padding:2px 1px; vertical-align:top; text-align:center; border:none; background:none; white-space:nowrap;"></td>
+        <td style="padding:2px 1px; vertical-align:top; text-align:right; border:none; background:none; white-space:nowrap;">${unitPrice.toFixed(2)}</td>
+        <td style="padding:2px 1px; vertical-align:top; text-align:right; border:none; background:none; white-space:nowrap;">${amount.toFixed(2)}</td>
+      </tr>
+    `;
+  }).join("");
+
+ 
+
+ receiptDiv.innerHTML = `
+<img src="logo.png" alt="Skylark Logo" style="max-width:42mm; max-height:16mm; width:auto; height:auto; object-fit:contain; display:inline-block;" onerror="this.style.display='none';" />
+</div> 
+<div style="text-align:center; margin-bottom:6px;">
+<div style="width:100%; max-width:74mm; margin:0 auto; font-family:Consolas, monospace; color:#000;">
+<div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px; font-size:10.5px; line-height:1.35;">
+        <strong>SKYLARK AFRICA MERCHANT</strong><br/>
+        TEL: 0729635057/0110070389<br/>
+        P.O. Box 210-20152, OLENGURUONE-KENYA<br/>
+        PIN NO: P057584555G<br/>
+        Receipt CS #${saleId}<br/>
+        ${new Date(dateStr).toLocaleString()}<br/>
+        <div style="margin-top:4px; font-size:9.5px;">
+          <strong>MPESA PAYBILL DETAILS</strong><br/>
+          LIPA NA MPESA PAYBILL NO. 862863 ACC NO. 555657
+        </div>
+      </div>
+
+      <table style="width:100%; table-layout:fixed; border-collapse:collapse; border:none; font-size:9px; line-height:1.25;">
+        <colgroup>
+          <col style="width:9%;" />
+          <col style="width:31%;" />
+          <col style="width:10%;" />
+          <col style="width:12%;" />
+          <col style="width:18%;" />
+          <col style="width:20%;" />
+        </colgroup>
+        <thead>
+          <tr style="border-bottom:1px dashed #000;">
+            <th style="padding:2px 1px; text-align:left; font-weight:bold; background:none; border:none; white-space:nowrap;">S/No</th>
+            <th style="padding:2px 2px; text-align:left; font-weight:bold; background:none; border:none; white-space:nowrap;">Desc</th>
+            <th style="padding:2px 1px; text-align:right; font-weight:bold; background:none; border:none; white-space:nowrap;">Qty</th>
+            <th style="padding:2px 1px; text-align:center; font-weight:bold; background:none; border:none; white-space:nowrap;">VAT%</th>
+            <th style="padding:2px 1px; text-align:right; font-weight:bold; background:none; border:none; white-space:nowrap;">Price</th>
+            <th style="padding:2px 1px; text-align:right; font-weight:bold; background:none; border:none; white-space:nowrap;">Amt</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itemRows}
+        </tbody>
+      </table>
+
+<div style="border-top:1px dashed #000; margin-top:6px; padding-top:6px; font-size:10.5px; line-height:1.4;">
+        ${Number(totalDiscount) > 0 ? `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span style="white-space:nowrap;">Discount:</span>
+            <span style="white-space:nowrap;">-KES ${Number(totalDiscount).toFixed(2)}</span>
+          </div>
+        ` : ""}
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-weight:bold;">
+          <span style="white-space:nowrap;">Total:</span>
+          <span style="white-space:nowrap;">KES ${Number(total).toFixed(2)}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span style="white-space:nowrap;">Cash:</span>
+          <span style="white-space:nowrap;">${isCash ? `KES ${Number(cashTendered).toFixed(2)}` : "-"}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span style="white-space:nowrap;">Change:</span>
+          <span style="white-space:nowrap;">${isCash ? `KES ${Number(cashChange).toFixed(2)}` : "-"}</span>
+        </div>
+        <div style="margin-top:4px;">Paid via: ${String(method).toUpperCase()} (${ref})</div>
+        <div style="margin-top:2px;">Served by: ${servedBy}</div>
+        <div style="border-top:1px dashed #000; margin-top:6px; padding-top:4px; text-align:center; font-size:9px;">
+          Goods once sold are not returnable.<br/>
+          Thank you for shopping with us!
+        </div>
+      </div>
+    </div>
+  `;
+
+  const previousTitle = document.title;
+  document.title = "Skylark Receipt";
+  window.print();
+  document.title = previousTitle;
+}
+
+// ==================== PRINTABLE INVOICES ====================
+function createInvoiceFromCart() {
+  if (cart.length === 0) {
+    alert("Add items to the cart first.");
+    return;
+  }
+
+  const custIdRaw = document.getElementById("checkout-customer")?.value;
+  const customers = posStore.getCustomers();
+  const customer = custIdRaw
+    ? customers.find(c => c.id === Number(custIdRaw))
+    : null;
+
+  const clientName = customer ? customer.name : prompt("Enter Customer / Organization Name for this Invoice:");
+  if (!clientName || !clientName.trim()) return;
+
+  const dueDaysInput = prompt("Payment due in how many days? (Enter 0 for Due on Receipt):", "14");
+  if (dueDaysInput === null) return;
+  const dueDays = Math.max(0, parseInt(dueDaysInput, 10) || 0);
+
+  const createdAt = new Date();
+  const dueDate = new Date(createdAt.getTime() + dueDays * 86400000);
+
+  const totalAmount = cart.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
+  const totalDiscount = cart.reduce((sum, item) => {
+    return sum + (Number(item.discount_per_unit || 0) * Number(item.quantity || 1));
+  }, 0);
+
+  const invoices = posStore.getInvoices();
+  const invoiceId = invoices.length ? Math.max(...invoices.map(i => i.id)) + 1 : 1001;
+
+  const invoiceRecord = {
+    id: invoiceId,
+    customer_id: customer ? customer.id : null,
+    customer_name: clientName.trim(),
+    customer_phone: customer ? customer.phone : "",
+    customer_pin: customer ? (customer.kra_pin || "") : "",
+    customer_address: customer ? (customer.address || "") : "",
+    items: cart.map(item => ({
+      name: item.name,
+      quantity: item.quantity,
+      unit_price: Number(item.net_unit_price ?? item.unit_price ?? 0),
+      discount_per_unit: Number(item.discount_per_unit || 0),
+      subtotal: Number(item.subtotal || 0)
+    })),
+    total_discount: totalDiscount,
+    total_amount: totalAmount,
+    status: "Unpaid",
+    issued_by: currentUser ? currentUser.name : "Admin",
+    created_at: createdAt.toISOString(),
+    due_date: dueDate.toISOString().slice(0, 10)
+  };
+
+  invoices.push(invoiceRecord);
+  posStore.saveInvoices(invoices);
+
+  printInvoice(invoiceRecord);
+  clearCart();
+}
+
+function printInvoice(inv) {
+  const printArea = document.getElementById("receipt-print-area");
+  if (!printArea) {
+    alert("Print area missing in HTML.");
+    return;
+const logoHtml = `
+    <div style="text-align:center; margin-bottom:8px; padding-bottom:4px;">
+      <img src="logo.png" alt="Skylark Africa" style="max-width:55mm; max-height:22mm; width:auto; height:auto; object-fit:contain; display:inline-block;" onerror="this.src='${typeof LOGO_BASE64 !== 'undefined' ? LOGO_BASE64 : ''}'; this.onerror=null;" />
+    </div>
+  `;
+  }
+
+  const rowsHtml = inv.items.map((item, idx) => `
+    <tr>
+      <td style="padding:8px; border:1px solid #cbd5e1;">${idx + 1}</td>
+      <td style="padding:8px; border:1px solid #cbd5e1;">${item.name}</td>
+      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${item.quantity}</td>
+      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${Number(item.unit_price).toFixed(2)}</td>
+      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right; font-weight:600;">${Number(item.subtotal).toFixed(2)}</td>
+    </tr>
+  `).join("");
+
+  printArea.innerHTML = `
+    <div style="width:100%; max-width:190mm; margin:0 auto; font-family:Arial, sans-serif; color:#0f172a; padding:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:16px;">
+        <div>
+          <h1 style="margin:0; font-size:20px;">SKYLARK AFRICA MERCHANT</h1>
+          <div style="font-size:12px; line-height:1.5; margin-top:4px;">
+            P.O. Box 210-20152, OLENGURUONE-KENYA<br/>
+            TEL: 0729635057 / 0110070389<br/>
+            KRA PIN: P057584555G
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:22px; font-weight:800; letter-spacing:1px;">INVOICE</div>
+          <div style="font-size:13px; margin-top:4px;">
+            <strong>Invoice #:</strong> INV-${inv.id}<br/>
+            <strong>Date:</strong> ${new Date(inv.created_at).toLocaleDateString()}<br/>
+            <strong>Due Date:</strong> ${inv.due_date}<br/>
+            <strong>Status:</strong> ${inv.status.toUpperCase()}
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; font-size:13px;">
+        <strong>BILL TO:</strong><br/>
+        <span style="font-size:15px; font-weight:700;">${inv.customer_name}</span><br/>
+        ${inv.customer_phone ? `Tel: ${inv.customer_phone}<br/>` : ""}
+        ${inv.customer_pin ? `KRA PIN: ${inv.customer_pin}<br/>` : ""}
+        ${inv.customer_address ? `${inv.customer_address}` : ""}
+      </div>
+
+      <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:16px;">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:45px;">#</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left;">Item Description</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:70px;">Qty</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:110px;">Unit Price</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:120px;">Total (KES)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:20px;">
+        <div style="font-size:12px; line-height:1.5; max-width:55%;">
+          <strong>PAYMENT INSTRUCTIONS:</strong><br/>
+          LIPA NA M-PESA PAYBILL NO: <strong>862863</strong><br/>
+          ACCOUNT NO: <strong>555657</strong> (Quote INV-${inv.id})<br/>
+          <div style="margin-top:14px;">Prepared by: <strong>${inv.issued_by}</strong></div>
+        </div>
+        <div style="min-width:220px; font-size:14px;">
+          ${Number(inv.total_discount) > 0 ? `
+            <div style="display:flex; justify-content:space-between; padding:4px 0;">
+              <span>Discount:</span>
+              <span>-KES ${Number(inv.total_discount).toFixed(2)}</span>
+            </div>
+          ` : ""}
+          <div style="display:flex; justify-content:space-between; padding:8px 0; border-top:2px solid #0f172a; font-weight:800; font-size:16px;">
+            <span>TOTAL DUE:</span>
+            <span>KES ${Number(inv.total_amount).toFixed(2)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const prevTitle = document.title;
+  document.title = `Skylark_Invoice_${inv.id}`;
+  window.print();
+  document.title = prevTitle;
+}
+
+// ==================== REPORT EXPORTS (PDF & EXCEL) ====================
+function getCurrentReportData() {
+  const todayPrefix = new Date().toISOString().slice(0, 10);
+  const allSales = [...posStore.getSales()].reverse();
+  const todaySales = allSales.filter(s => s.created_at.startsWith(todayPrefix));
+  const todaySaleIds = new Set(todaySales.map(s => s.id));
+
+  const allItems = posStore.getSaleItems();
+  const todayItems = allItems.filter(i => todaySaleIds.has(i.sale_id));
+
+  const revenue = todaySales.reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+  const profit = todayItems.reduce(
+    (sum, i) => sum + ((Number(i.unit_price || 0) - Number(i.cost_price || 0)) * Number(i.quantity || 0)),
+    0
+  );
+
+  return {
+    dateLabel: todayPrefix,
+    revenue,
+    profit,
+    count: todaySales.length,
+    sales: allSales
+  };
+}
+
+function downloadReportExcel() {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Admin access required.");
+    return;
+  }
+
+  const { dateLabel, revenue, profit, count, sales } = getCurrentReportData();
+  const escapeCsv = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+  const lines = [
+    [escapeCsv("SKYLARK AFRICA MERCHANT - SALES REPORT")],
+    [escapeCsv("PIN"), escapeCsv("P057584555G"), escapeCsv("Date"), escapeCsv(dateLabel)],
+    [],
+    [escapeCsv("Today Revenue (KES)"), escapeCsv(revenue.toFixed(2))],
+    [escapeCsv("Today Est. Profit (KES)"), escapeCsv(profit.toFixed(2))],
+    [escapeCsv("Today Sales Count"), escapeCsv(count)],
+    [],
+    [
+      escapeCsv("Receipt ID"),
+      escapeCsv("Date & Time"),
+      escapeCsv("Cashier"),
+      escapeCsv("Method"),
+      escapeCsv("Reference"),
+      escapeCsv("Amount (KES)")
+    ],
+    ...sales.map(s => [
+      escapeCsv(`#${s.id}`),
+      escapeCsv(new Date(s.created_at).toLocaleString()),
+      escapeCsv(s.cashier_name || "Admin"),
+      escapeCsv(String(s.payment_method || "").toUpperCase()),
+      escapeCsv(s.transaction_ref || ""),
+      escapeCsv(Number(s.total_amount || 0).toFixed(2))
+    ])
+  ];
+
+  const csvContent = "\uFEFF" + lines.map(row => row.join(",")).join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `Skylark_Sales_Report_${dateLabel}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function downloadReportPDF() {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Admin access required.");
+    return;
+  }
+
+  const { dateLabel, revenue, profit, count, sales } = getCurrentReportData();
+  const printArea = document.getElementById("receipt-print-area");
+  if (!printArea) {
+    alert("Print area not found.");
+    return;
+  }
+
+  const rowsHtml = sales.slice(0, 50).map(s => `
+    <tr>
+      <td style="padding:5px 6px; border-bottom:1px solid #cbd5e1;">#${s.id}</td>
+      <td style="padding:5px 6px; border-bottom:1px solid #cbd5e1;">${new Date(s.created_at).toLocaleString()}</td>
+      <td style="padding:5px 6px; border-bottom:1px solid #cbd5e1;">${s.cashier_name || "Admin"}</td>
+      <td style="padding:5px 6px; border-bottom:1px solid #cbd5e1; text-transform:uppercase;">${s.payment_method}</td>
+      <td style="padding:5px 6px; border-bottom:1px solid #cbd5e1;">${s.transaction_ref || ""}</td>
+      <td style="padding:5px 6px; border-bottom:1px solid #cbd5e1; text-align:right; font-weight:bold;">${Number(s.total_amount || 0).toFixed(2)}</td>
+    </tr>
+  `).join("");
+
+  printArea.innerHTML = `
+    <div style="width:100%; max-width:190mm; margin:0 auto; font-family:Arial, sans-serif; color:#000; padding:8px;">
+      <div style="text-align:center; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:12px;">
+        <h2 style="margin:0; font-size:18px;">SKYLARK AFRICA MERCHANT</h2>
+        <div style="font-size:12px;">P.O. Box 210-20152, OLENGURUONE-KENYA | PIN: P057584555G</div>
+        <div style="font-size:13px; font-weight:bold; margin-top:4px;">Sales Report — ${dateLabel}</div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; gap:12px; margin-bottom:14px; font-size:13px;">
+        <div><strong>Today Revenue:</strong> KES ${revenue.toFixed(2)}</div>
+        <div><strong>Today Est. Profit:</strong> KES ${profit.toFixed(2)}</div>
+        <div><strong>Today Sales:</strong> ${count}</div>
+      </div>
+
+      <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+        <thead>
+          <tr style="background:#f1f5f9; border-bottom:2px solid #000;">
+            <th style="padding:6px; text-align:left;">Receipt</th>
+            <th style="padding:6px; text-align:left;">Date & Time</th>
+            <th style="padding:6px; text-align:left;">Cashier</th>
+            <th style="padding:6px; text-align:left;">Method</th>
+            <th style="padding:6px; text-align:left;">Ref</th>
+            <th style="padding:6px; text-align:right;">Amount (KES)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  const previousTitle = document.title;
+  document.title = `Skylark_Sales_Report_${dateLabel}`;
+  window.print();
+  document.title = previousTitle;
+}
+
+// ==================== FULL POS BACKUP & RESTORE ====================
+function exportPOSBackup() {
+  try {
+    const safeGet = (fn) => (typeof fn === "function" ? fn() : []);
+    const backupData = {
+      exported_at: new Date().toISOString(),
+      users: safeGet(posStore.getUsers),
+      products: safeGet(posStore.getProducts),
+      sales: safeGet(posStore.getSales),
+      sale_items: safeGet(posStore.getSaleItems),
+      expenses: safeGet(posStore.getExpenses),
+      commissions: safeGet(posStore.getCommissions),
+      customers: safeGet(posStore.getCustomers),
+      invoices: safeGet(posStore.getInvoices)
+    };
+
+    const jsonStr = JSON.stringify(backupData, null, 2);
+    const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `SkylarkPOS_Backup_${dateStamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    console.error("Backup export failed:", err);
+    alert("Could not export backup: " + err.message);
+  }
+}
+
+function importPOSBackup(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || typeof data !== "object") {
+        alert("Invalid backup file.");
+        return;
+      }
+
+      if (Array.isArray(data.users) && typeof posStore.saveUsers === "function") posStore.saveUsers(data.users);
+      if (Array.isArray(data.products) && typeof posStore.saveProducts === "function") posStore.saveProducts(data.products);
+      if (Array.isArray(data.sales) && typeof posStore.saveSales === "function") posStore.saveSales(data.sales);
+      if (Array.isArray(data.sale_items) && typeof posStore.saveSaleItems === "function") posStore.saveSaleItems(data.sale_items);
+      if (Array.isArray(data.expenses) && typeof posStore.saveExpenses === "function") posStore.saveExpenses(data.expenses);
+      if (Array.isArray(data.commissions) && typeof posStore.saveCommissions === "function") posStore.saveCommissions(data.commissions);
+      if (Array.isArray(data.customers) && typeof posStore.saveCustomers === "function") posStore.saveCustomers(data.customers);
+      if (Array.isArray(data.invoices) && typeof posStore.saveInvoices === "function") posStore.saveInvoices(data.invoices);
+
+      if (typeof loadProducts === "function") await loadProducts();
+      if (typeof renderStaffTable === "function") renderStaffTable();
+      if (typeof renderExpensesTable === "function") renderExpensesTable();
+      if (typeof renderCommissionsTable === "function") renderCommissionsTable();
+      if (typeof renderCustomersTable === "function") renderCustomersTable();
+      if (typeof populateCheckoutCustomers === "function") populateCheckoutCustomers();
+
+      alert("Backup restored successfully!");
+    } catch (err) {
+      console.error("Backup restore failed:", err);
+      alert("Failed to restore backup: " + err.message);
+    } finally {
+      event.target.value = "";
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ==================== DAILY REPORTS ====================
+async function loadReports() {
+  const todayPrefix = new Date().toISOString().slice(0, 10);
+  const allSales = [...posStore.getSales()].reverse();
+  const todaySales = allSales.filter(s => s.created_at.startsWith(todayPrefix));
+  const todaySaleIds = new Set(todaySales.map(s => s.id));
+
+  const allItems = posStore.getSaleItems();
+  const todayItems = allItems.filter(i => todaySaleIds.has(i.sale_id));
+
+  const revenue = todaySales.reduce((sum, s) => sum + s.total_amount, 0);
+  const profit = todayItems.reduce((sum, i) => sum + ((i.unit_price - (i.cost_price || 0)) * i.quantity), 0);
+
+  document.getElementById("rep-revenue").textContent = `KES ${revenue.toFixed(2)}`;
+  document.getElementById("rep-profit").textContent = `KES ${profit.toFixed(2)}`;
+  document.getElementById("rep-count").textContent = todaySales.length;
+
+  document.getElementById("sales-history-body").innerHTML = allSales.slice(0, 20).map(s => `
+    <tr>
+      <td class="mono">#${s.id}</td>
+      <td>${new Date(s.created_at).toLocaleTimeString()}</td>
+      <td style="text-transform:uppercase;">${s.payment_method}</td>
+      <td class="mono">${s.transaction_ref}</td>
+      <td style="font-weight:700;">KES ${s.total_amount.toFixed(2)}</td>
+    </tr>
+  `).join("");
+}

@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skylark POS</title>
+  
+  <style>
+   #login-screen {
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .login-box {
+      background: #fff;
+      width: 100%;
+      max-width: 340px;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    .pin-input {
+      text-align: center;
+      font-size: 24px;
+      letter-spacing: 8px;
+      font-family: Consolas, monospace;
+      margin: 14px 0;
+    }
+ 
+* { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .hidden { display: none !important; }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { font-weight: 700; font-size: 18px; }
+    .badge {
+      font-size: 11px;
+      background: #059669;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      margin-left: 6px;
+    }
+    nav { display: flex; gap: 8px; }
+    .tab-btn {
+      background: #334155;
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: #2563eb; }
+    main {
+      flex: 1;
+      max-width: 1150px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .checkout-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 850px) {
+      .checkout-layout { grid-template-columns: 1fr; }
+    }
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .prod-card {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .prod-card:hover { border-color: #2563eb; }
+    input, select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+    .btn-primary {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-success {
+      width: 100%;
+      background: #059669;
+      color: #fff;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .cart-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 8px;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .qty-btn {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: #e2e8f0;
+      border-radius: 4px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; }
+    .text-red { color: #dc2626; font-weight: 700; }
+    .text-green { color: #059669; font-weight: 700; }
+    .text-blue { color: #2563eb; font-weight: 700; }
+    .mono { font-family: Consolas, monospace; }
+
+   @media print {
+  header,
+  main,
+  #login-screen,
+  #change-pin-modal {
+    display: none !important;
+  }
+
+  #receipt-print-area {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 2mm !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  #receipt-print-area table {
+    display: table !important;
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+  }
+
+  #receipt-print-area thead {
+    display: table-header-group !important;
+  }
+
+  #receipt-print-area tbody {
+    display: table-row-group !important;
+  }
+
+  #receipt-print-area tr {
+    display: table-row !important;
+  }
+
+  #receipt-print-area th,
+  #receipt-print-area td {
+    display: table-cell !important;
+  }
+}
+
+#view-commissions {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+
+  .comm-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+
+  .comm-section-title {
+    margin: 18px 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .comm-section-title:first-child {
+    margin-top: 0;
+  }
+
+  .comm-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px 14px;
+    align-items: end;
+  }
+
+  .comm-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .comm-field label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .comm-field input,
+  .comm-field select {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 13px;
+    color: #0f172a;
+    background: #f8fafc;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .comm-field input:focus,
+  .comm-field select:focus {
+    outline: none;
+    border-color: #1d4ed8;
+    background: #ffffff;
+  }
+
+  .comm-actions {
+    margin-top: 18px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .comm-btn-primary {
+    background: #1d4ed8;
+    color: #ffffff;
+    border: none;
+    border-radius: 7px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .comm-btn-primary:hover {
+    background: #1e40af;
+  }
+
+  .comm-btn-danger {
+    background: #dc2626;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .comm-btn-danger:hover {
+    background: #b91c1c;
+  }
+
+  .comm-table-wrap {
+    overflow-x: auto;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+
+  #commissions-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    text-align: left;
+  }
+
+  #commissions-table thead th {
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+    padding: 10px 12px;
+    white-space: nowrap;
+  }
+
+  #commissions-table tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+    color: #1e293b;
+  }
+
+  #commissions-table tbody tr:nth-child(even) {
+    background: #f8fafc;
+  }
+
+  #commissions-table tbody tr:hover {
+    background: #eff6ff;
+  }
+  </style>
+</head>
+<body>
+
+ <!-- PIN LOGIN OVERLAY -->
+  <div id="login-screen">
+    <div class="login-box">
+      <h2 style="margin:0 0 4px 0; font-size:22px; color:#0f172a;">SkylarkPOS</h2>
+      <p style="margin:0; font-size:13px; color:#64748b;">Enter Staff PIN to Unlock</p>
+      <form onsubmit="handlePinLogin(event)">
+        <input
+          type="password"
+          id="pin-input"
+          class="pin-input"
+          maxlength="6"
+          inputmode="numeric"
+          placeholder="- - - -"
+          required
+          autofocus
+        />
+        <div id="login-error" class="hidden" style="color:#dc2626; font-size:13px; margin-bottom:10px;">Invalid PIN. Try again.</div>
+        <button type="submit" class="btn-primary" style="width:100%; padding:11px; font-size:15px;">Unlock POS</button>
+      </form>
+      <p style="margin:14px 0 0 0; font-size:11px; color:#94a3b8;">Default Admin: 1234 | Cashier: 0000</p>
+    </div>
+  </div>
+<!-- CHANGE MY PIN MODAL -->
+  <div id="change-pin-modal" class="hidden" style="position:fixed; inset:0; background:rgba(15,23,42,0.75); display:flex; align-items:center; justify-content:center; z-index:9998; padding:16px;">
+    <div class="login-box" style="text-align:left;">
+      <h3 style="margin:0 0 4px 0; font-size:18px; color:#0f172a;">Change My PIN</h3>
+      <p id="change-pin-user" style="margin:0 0 12px 0; font-size:13px; color:#64748b;"></p>
+      <form onsubmit="handleChangeMyPin(event)">
+        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Current PIN</label>
+        <input type="password" id="current-pin-input" maxlength="6" inputmode="numeric" placeholder="••••" required style="margin-bottom:10px;" />
+
+        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">New PIN (4–6 digits)</label>
+        <input type="password" id="new-pin-input" maxlength="6" inputmode="numeric" placeholder="••••" required style="margin-bottom:10px;" />
+
+        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Confirm New PIN</label>
+        <input type="password" id="confirm-pin-input" maxlength="6" inputmode="numeric" placeholder="••••" required style="margin-bottom:12px;" />
+
+        <div id="change-pin-error" class="hidden" style="color:#dc2626; font-size:13px; margin-bottom:10px;"></div>
+
+        <div style="display:flex; gap:8px;">
+          <button type="submit" class="btn-primary" style="flex:1; padding:10px;">Update PIN</button>
+          <button type="button" onclick="closeChangePinModal()" style="padding:10px 14px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; cursor:pointer;">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <header>
+    <div>
+      <span class="brand">SkylarkPOS</span>
+      <span id="role-badge" class="badge">Admin</span>
+    </div>
+    <nav>
+      <button type="button" onclick="switchTab('checkout')" id="tab-checkout" class="tab-btn active">Checkout</button>
+      <button type="button" onclick="switchTab('products')" id="tab-products" class="tab-btn">Products</button>
+      <button type="button" onclick="switchTab('reports')" id="tab-reports" class="tab-btn">Reports</button>
+<button type="button" id="tab-expenses" onclick="switchTab('expenses')" class="nav-tab hidden">Expenses</button>
+<button type="button" id="tab-customers" onclick="switchTab('customers')" class="nav-tab">Customers</button>
+<button type="button" id="tab-commissions" onclick="switchTab('commissions')" class="nav-tab hidden">Commissions</button>
+	<button type="button" onclick="switchTab('staff')" id="tab-staff" class="tab-btn">Staff</button>
+      <button type="button" onclick="openChangePinModal()" class="tab-btn" style="background:#475569;">Change PIN</button>
+      <button type="button" onclick="lockPOS()" class="tab-btn" style="background:#dc2626;">Lock</button>
+    </nav>
+  </header>
+
+  <main>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+  <button type="button" onclick="exportPOSBackup()" class="btn-primary">
+    Backup Data (JSON)
+  </button>
+
+  <label class="btn-primary" style="background:#059669; cursor:pointer; margin:0; display:inline-flex; align-items:center;">
+    Restore Backup (JSON)
+    <input
+      type="file"
+      id="restore-backup-input"
+      accept=".json,application/json"
+      onchange="importPOSBackup(event)"
+      style="display:none;"
+    />
+  </label>
+</div>
+<!-- CHECKOUT VIEW -->
+    <section id="view-checkout" class="checkout-layout">
+      <div>
+        <div class="card">
+          <label for="pos-search">Scan Barcode or Search Item</label>
+          <input
+            type="text"
+            id="pos-search"
+            placeholder="Type 1001 and press Enter, or search name..."
+            autofocus
+          />
+        </div>
+        <div id="pos-product-grid" class="product-grid"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+          <h2 style="margin:0; font-size:18px;">Current Sale</h2>
+          <button type="button" onclick="clearCart()" style="background:none; border:none; color:#dc2626; cursor:pointer; font-size:13px;">Clear</button>
+        </div>
+
+        <div id="cart-items" style="max-height:260px; overflow-y:auto;">
+          <p style="color:#94a3b8; text-align:center; padding:20px 0; font-size:14px;">Cart is empty</p>
+        </div>
+
+
+
+
+        <div style="border-top:1px solid #e2e8f0; padding-top:10px; margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:700; margin-bottom:10px;">
+            <span>Total:</span>
+            <span id="cart-total">KES 0.00</span>
+          </div>
+<div style="margin-bottom:8px;">
+  <label for="checkout-customer" style="font-size:12px; font-weight:600; color:#475569;">Customer (for Receipt / Invoice)</label>
+  <select id="checkout-customer" style="width:100%; margin-top:3px;">
+    <option value="">Walk-in Customer</option>
+  </select>
+</div>
+          <div style="margin-bottom:10px;">
+            <label for="payment-method">Payment Method</label>
+            <select id="payment-method" onchange="togglePaymentFields()">
+              <option value="cash">Cash</option>
+              <option value="mpesa">M-Pesa</option>
+              <option value="card">Card</option>
+            </select>
+          </div>
+
+          <div id="cash-field" style="margin-bottom:10px;">
+            <label for="cash-tendered">Cash Tendered</label>
+            <input type="number" id="cash-tendered" oninput="calculateChange()" placeholder="0" />
+            <div style="font-size:12px; color:#475569; margin-top:4px;">Change: <strong id="cash-change">KES 0.00</strong></div>
+          </div>
+
+          <div id="ref-field" class="hidden" style="margin-bottom:10px;">
+            <label for="transaction-ref">Transaction Ref</label>
+            <input type="text" id="transaction-ref" placeholder="e.g. SL489XYZ12" />
+          </div>
+
+          <button type="button" onclick="completeSale()" class="btn-success">Complete Sale &amp; Print</button>
+<button type="button" onclick="createInvoiceFromCart()" style="width:100%; margin-top:8px; padding:10px; background:#0f172a; color:#fff; border:none; border-radius:6px; font-weight:600; cursor:pointer;">
+  Generate & Print Invoice
+</button>
+        </div>
+      </div>
+    </section>
+
+<section id="view-customers" class="hidden">
+  <div style="background:#fff; padding:16px; border-radius:8px; margin-bottom:16px;">
+    <h2 style="margin-top:0; font-size:18px;">Customer Directory</h2>
+    <form id="customer-form" onsubmit="saveCustomer(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+      <input type="hidden" id="cust-id" />
+      <input type="text" id="cust-name" placeholder="Customer / School / Business Name" required />
+      <input type="tel" id="cust-phone" placeholder="Phone (e.g. 0712345678)" required />
+      <input type="text" id="cust-pin" placeholder="KRA PIN (Optional)" />
+      <input type="text" id="cust-address" placeholder="Location / Box (Optional)" />
+      <input type="text" id="cust-note" placeholder="Notes (e.g. Credit limit / Terms)" />
+      <button type="submit" class="btn-primary">Save Customer</button>
+    </form>
+  </div>
+
+  <div style="background:#fff; padding:16px; border-radius:8px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+      <h3 style="margin:0;">Saved Customers</h3>
+      <input type="text" id="customer-search" oninput="renderCustomersTable()" placeholder="Search name or phone..." style="max-width:240px;" />
+    </div>
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="border-bottom:2px solid #e2e8f0; text-align:left;">
+          <th style="padding:8px;">Name</th>
+          <th style="padding:8px;">Phone</th>
+          <th style="padding:8px;">KRA PIN</th>
+          <th style="padding:8px;">Location / Notes</th>
+          <th style="padding:8px;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="customer-table-body"></tbody>
+    </table>
+  </div>
+</section>
+
+    <!-- PRODUCTS VIEW -->
+    <section id="view-products" class="hidden">
+      <div class="card" style="margin-bottom:16px;">
+        <h2 style="margin:0 0 12px 0; font-size:18px;">Add / Update Product</h2>
+        <form id="product-form" onsubmit="saveProduct(event)" class="form-grid">
+          <input type="text" id="prod-barcode" placeholder="Barcode (e.g. 1003)" required />
+          <input type="text" id="prod-name" placeholder="Product Name" required />
+          <input type="number" step="0.01" id="prod-cost" placeholder="Buying Price" required />
+          <input type="number" step="0.01" id="prod-price" placeholder="Selling Price" required />
+          <input type="number" id="prod-stock" placeholder="Stock Qty" required />
+          <button type="submit" class="btn-primary">Save</button>
+        </form>
+      </div>
+
+      <div class="card" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Barcode</th>
+              <th>Name</th>
+              <th>Cost</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="product-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- REPORTS VIEW -->
+    <section id="view-reports" class="hidden">
+      <div class="stats-grid">
+     
+<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+  <h2 style="margin:0; font-size:18px; color:#0f172a;">Daily Sales Report</h2>
+  <div style="display:flex; gap:8px;">
+    <button type="button" onclick="downloadReportPDF()" class="btn-primary">Download PDF</button>
+    <button type="button" onclick="downloadReportExcel()" class="btn-primary" style="background:#059669;">Download Excel</button>
+  </div>
+</div>  
+ <div class="card">
+          <label>Today's Revenue</label>
+          <div id="rep-revenue" style="font-size:24px; font-weight:700;">KES 0.00</div>
+        </div>
+        <div class="card">
+          <label>Today's Est. Profit</label>
+          <div id="rep-profit" style="font-size:24px; font-weight:700;" class="text-green">KES 0.00</div>
+        </div>
+        <div class="card">
+          <label>Transactions Today</label>
+          <div id="rep-count" style="font-size:24px; font-weight:700;" class="text-blue">0</div>
+        </div>
+      </div>
+
+      <div class="card" style="overflow-x:auto;">
+        <h3 style="margin:0 0 10px 0;">Recent Sales</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Receipt #</th>
+              <th>Time</th>
+              <th>Method</th>
+              <th>Ref</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="sales-history-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+<!-- VIEW EXPENSES -->
+<section id="view-expenses" class="hidden">
+  <div style="background:#fff; padding:16px; border-radius:8px; margin-bottom:16px;">
+    <h2 style="margin-top:0; font-size:18px;">Record Shop Expense</h2>
+    <form id="expense-form" onsubmit="saveExpense(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
+      <input type="hidden" id="expense-id" />
+      <select id="exp-category" required>
+        <option value="Rent">Rent</option>
+        <option value="Utilities / Power">Utilities / Power</option>
+        <option value="Internet / Airtime">Internet / Airtime</option>
+        <option value="Transport / Delivery">Transport / Delivery</option>
+        <option value="Stationery / Packaging">Stationery / Packaging</option>
+        <option value="Other">Other</option>
+      </select>
+      <input type="number" id="exp-amount" step="0.01" min="0.01" placeholder="Amount (KES)" required />
+      <input type="text" id="exp-note" placeholder="Description / Note" required />
+      <input type="date" id="exp-date" required />
+      <button type="submit" class="btn-primary">Save Expense</button>
+    </form>
+  </div>
+
+  <div style="background:#fff; padding:16px; border-radius:8px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0;">Recorded Expenses</h3>
+      <strong id="expenses-total-label">Total: KES 0.00</strong>
+    </div>
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="border-bottom:2px solid #e2e8f0; text-align:left;">
+          <th style="padding:8px;">Date</th>
+          <th style="padding:8px;">Category</th>
+          <th style="padding:8px;">Note</th>
+          <th style="padding:8px; text-align:right;">Amount (KES)</th>
+          <th style="padding:8px;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="expense-table-body"></tbody>
+    </table>
+  </div>
+</section>
+
+<section id="view-commissions" class="hidden">
+<div class="comm-card">
+  <form id="commission-form" onsubmit="saveCommission(event)">
+    <div class="comm-section-title">Personal &amp; Policyholder Details</div>
+    <div class="comm-grid">
+      <div class="comm-field">
+        <label for="comm-client">Full Name</label>
+        <input type="text" id="comm-client" placeholder="Full Name" required />
+      </div>
+      <div class="comm-field">
+        <label for="comm-id-doc">ID / Cert. of Inc. / CR12</label>
+        <input type="text" id="comm-id-doc" placeholder="National ID or CR12" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-kra-pin">KRA PIN</label>
+        <input type="text" id="comm-kra-pin" placeholder="KRA PIN" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-phone">Phone Number</label>
+        <input type="text" id="comm-phone" placeholder="07..." />
+      </div>
+      <div class="comm-field">
+        <label for="comm-email">Email Address</label>
+        <input type="email" id="comm-email" placeholder="name@example.com" />
+      </div>
+    </div>
+
+    <div class="comm-section-title">Vehicle &amp; Cover Details</div>
+    <div class="comm-grid">
+      <div class="comm-field">
+        <label for="comm-veh-reg">Vehicle Reg. No.</label>
+        <input type="text" id="comm-veh-reg" placeholder="e.g. KDL 123A" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-make">Make</label>
+        <input type="text" id="comm-make" placeholder="e.g. Toyota" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-model">Model</label>
+        <input type="text" id="comm-model" placeholder="e.g. Fielder" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-yom">Year of Manufacture</label>
+        <input type="number" id="comm-yom" placeholder="e.g. 2018" min="1980" max="2030" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-ownership-doc">Logbook / Import Docs</label>
+        <input type="text" id="comm-ownership-doc" placeholder="Logbook copy / Importation status" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-usage-type">Usage Type</label>
+        <select id="comm-usage-type">
+          <option value="">-- Usage Type --</option>
+          <option value="Private">Private</option>
+          <option value="Commercial">Commercial</option>
+          <option value="PSV">PSV</option>
+          <option value="Motorcycle">Motorcycle</option>
+          <option value="Tuk-tuk">Tuk-tuk</option>
+        </select>
+      </div>
+      <div class="comm-field">
+        <label for="comm-seating">Seating Capacity (PSV)</label>
+        <input type="number" id="comm-seating" placeholder="Seats" min="1" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-vehicle-type">Vehicle Type</label>
+        <select id="comm-vehicle-type">
+          <option value="">-- Vehicle Type --</option>
+          <option value="Private Car">Private Car</option>
+          <option value="Motorcycle">Motorcycle</option>
+          <option value="Commercial">Commercial</option>
+          <option value="PSV">PSV</option>
+        </select>
+      </div>
+      <div class="comm-field">
+        <label for="comm-cover-type">Cover Type</label>
+        <select id="comm-cover-type">
+          <option value="">-- Cover Type --</option>
+          <option value="Third-Party Only (TPO)">Third-Party Only (TPO)</option>
+          <option value="Third-Party Fire &amp; Theft">Third-Party Fire &amp; Theft</option>
+          <option value="Comprehensive">Comprehensive</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="comm-section-title">Dates, Premium &amp; Insurer</div>
+    <div class="comm-grid">
+      <div class="comm-field">
+        <label for="comm-expiry-date">Expiry Date</label>
+        <input type="date" id="comm-expiry-date" onchange="syncRenewalReminderDate()" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-ext-1">1st Extension Date</label>
+        <input type="date" id="comm-ext-1" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-ext-2">2nd Extension Date</label>
+        <input type="date" id="comm-ext-2" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-ext-3">3rd Extension Date</label>
+        <input type="date" id="comm-ext-3" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-renewal-reminder">Renewal Reminder (5d Prior)</label>
+        <input type="date" id="comm-renewal-reminder" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-prev-premium">Previous Premium Paid (KES)</label>
+        <input type="number" step="0.01" id="comm-prev-premium" placeholder="0.00" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-insurer">Preferred Insurance Company</label>
+        <input type="text" id="comm-insurer" placeholder="e.g. Jubilee / APA / Britam" />
+      </div>
+      <div class="comm-field">
+        <label for="comm-amount">Commission Earned (KES)</label>
+        <input type="number" step="0.01" id="comm-amount" placeholder="0.00" required />
+      </div>
+      <div class="comm-field">
+        <label for="comm-notes">Additional Notes</label>
+        <input type="text" id="comm-notes" placeholder="Notes" />
+      </div>
+    </div>
+
+    <div class="comm-actions">
+      <button type="submit" class="comm-btn-primary">Save Commission Record</button>
+    </div>
+  </form>
+</div>
+
+<div id="comm-renewal-alerts" style="margin-bottom: 14px;"></div>
+
+<div class="comm-table-wrap">
+  <table id="commissions-table">
+    <thead>
+      <tr>
+        <th>Policyholder</th>
+        <th>ID / KRA PIN</th>
+        <th>Contact</th>
+        <th>Vehicle &amp; Cover</th>
+        <th>Expiry &amp; Extensions</th>
+        <th>5-Day Reminder</th>
+        <th>Prev. Premium</th>
+        <th>Insurer</th>
+        <th>Commission</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="commissions-tbody"></tbody>
+  </table>
+</div>
+</section>
+<!-- STAFF & PIN MANAGER (ADMIN ONLY) -->
+    <section id="view-staff" class="hidden">
+      <div class="card" style="max-width: 720px; margin: 0 auto;">
+        <h2 style="margin-top:0; font-size:18px; color:#0f172a;">Staff & PIN Manager</h2>
+        <p style="font-size:13px; color:#64748b; margin-top:-6px;">
+          Add cashiers or update PINs. Each staff member must have a unique 4-to-6 digit PIN.
+        </p>
+
+        <form id="staff-form" onsubmit="saveStaffMember(event)" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:18px;">
+          <input type="hidden" id="staff-id" />
+          <div>
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Staff Name</label>
+            <input type="text" id="staff-name" placeholder="e.g. Faith" required />
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">PIN (4–6 digits)</label>
+            <input type="password" id="staff-pin" maxlength="6" pattern="\d{4,6}" inputmode="numeric" placeholder="e.g. 2580" required />
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Role</label>
+            <select id="staff-role">
+              <option value="cashier">Cashier</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div style="display:flex; align-items:flex-end; gap:6px;">
+            <button type="submit" class="btn-primary" style="flex:1; padding:9px 12px;">Save Staff</button>
+            <button type="button" onclick="resetStaffForm()" style="padding:9px 10px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; cursor:pointer;">Clear</button>
+          </div>
+        </form>
+
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:14px;">
+            <thead>
+              <tr style="border-bottom:2px solid #e2e8f0; text-align:left; color:#475569;">
+                <th style="padding:8px;">Name</th>
+                <th style="padding:8px;">Role</th>
+                <th style="padding:8px;">PIN</th>
+                <th style="padding:8px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="staff-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="receipt-print-area" class="hidden"></div>
+
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

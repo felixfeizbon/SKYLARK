@@ -1,0 +1,1359 @@
+{
+  "exported_at": "2026-12-08T16:10:05.598Z",
+  "users": [
+    {
+      "id": 1,
+      "name": "Isaac",
+      "pin": "1234",
+      "role": "admin"
+    },
+    {
+      "id": 2,
+      "name": "Felix",
+      "pin": "0000",
+      "role": "cashier"
+    },
+    {
+      "id": 3,
+      "name": "Brian",
+      "pin": "1111",
+      "role": "cashier"
+    },
+    {
+      "id": 4,
+      "name": "Victor",
+      "pin": "2222",
+      "role": "cashier"
+    }
+  ],
+  "products": [
+    {
+      "id": 2,
+      "barcode": "1002",
+      "name": "USB Flash Drive 16GB",
+      "cost_price": 450,
+      "selling_price": 950,
+      "stock_quantity": 11
+    },
+    {
+      "id": 3,
+      "barcode": "8902310100154",
+      "name": "JK Copiers",
+      "cost_price": 500,
+      "selling_price": 700,
+      "stock_quantity": 40
+    },
+    {
+      "id": 4,
+      "barcode": "202019268109",
+      "name": "SAFQA",
+      "cost_price": 450,
+      "selling_price": 650,
+      "stock_quantity": 41
+    },
+    {
+      "id": 5,
+      "barcode": "8112254551374",
+      "name": "Box File",
+      "cost_price": 0,
+      "selling_price": 250,
+      "stock_quantity": 19
+    },
+    {
+      "id": 6,
+      "barcode": "673439320638",
+      "name": "4R Photopapers",
+      "cost_price": 0,
+      "selling_price": 300,
+      "stock_quantity": 53
+    },
+    {
+      "id": 7,
+      "barcode": "8745070074309",
+      "name": "DuctTape Bright Office",
+      "cost_price": 0,
+      "selling_price": 300,
+      "stock_quantity": 18
+    },
+    {
+      "id": 8,
+      "barcode": "8745070074316",
+      "name": "DuctTape Expert",
+      "cost_price": 0,
+      "selling_price": 300,
+      "stock_quantity": 20
+    },
+    {
+      "id": 9,
+      "barcode": "6161101530743",
+      "name": "Kasuku A5 Notebook",
+      "cost_price": 0,
+      "selling_price": 50,
+      "stock_quantity": 5
+    },
+    {
+      "id": 10,
+      "barcode": "6161102782134",
+      "name": "Ledger Book",
+      "cost_price": 0,
+      "selling_price": 0,
+      "stock_quantity": 10
+    },
+    {
+      "id": 11,
+      "barcode": "6161102781717",
+      "name": "Hard Cover A5",
+      "cost_price": 0,
+      "selling_price": 100,
+      "stock_quantity": 10
+    },
+    {
+      "id": 12,
+      "barcode": "9789914380552",
+      "name": "Fourfigure Math Table",
+      "cost_price": 0,
+      "selling_price": 0,
+      "stock_quantity": 19
+    }
+  ],
+  "sales": [
+    {
+      "id": 1,
+      "user_id": 1,
+      "total_amount": 10,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T10:05:17.320Z"
+    },
+    {
+      "id": 2,
+      "user_id": 1,
+      "total_amount": 750,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T10:08:06.097Z"
+    },
+    {
+      "id": 3,
+      "user_id": 1,
+      "total_amount": 10,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T10:11:25.365Z"
+    },
+    {
+      "id": 4,
+      "user_id": 1,
+      "total_amount": 10,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T10:16:02.480Z"
+    },
+    {
+      "id": 5,
+      "user_id": 1,
+      "total_amount": 10,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T10:27:58.568Z"
+    },
+    {
+      "id": 6,
+      "user_id": 1,
+      "total_amount": 10,
+      "payment_method": "mpesa",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T10:35:07.879Z"
+    },
+    {
+      "id": 7,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 750,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T12:31:37.327Z"
+    },
+    {
+      "id": 8,
+      "user_id": 2,
+      "cashier_name": "Cashier 1",
+      "total_amount": 100,
+      "payment_method": "mpesa",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T12:33:08.521Z"
+    },
+    {
+      "id": 9,
+      "user_id": 2,
+      "cashier_name": "Cashier 1",
+      "total_amount": 10,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T12:33:40.939Z"
+    },
+    {
+      "id": 10,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 1800,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T17:18:32.856Z"
+    },
+    {
+      "id": 11,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 1400,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T17:29:19.033Z"
+    },
+    {
+      "id": 12,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 700,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T17:34:46.726Z"
+    },
+    {
+      "id": 13,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 300,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T17:40:54.504Z"
+    },
+    {
+      "id": 14,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 700,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T17:47:12.461Z"
+    },
+    {
+      "id": 15,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T17:49:01.032Z"
+    },
+    {
+      "id": 16,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-04T17:50:28.576Z"
+    },
+    {
+      "id": 17,
+      "user_id": 2,
+      "cashier_name": "Cashier 1",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T05:54:00.633Z"
+    },
+    {
+      "id": 18,
+      "user_id": 2,
+      "cashier_name": "Cashier 1",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T05:54:06.821Z"
+    },
+    {
+      "id": 19,
+      "user_id": 2,
+      "cashier_name": "Cashier 1",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T05:54:16.928Z"
+    },
+    {
+      "id": 20,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T05:54:34.270Z"
+    },
+    {
+      "id": 21,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T05:55:10.569Z"
+    },
+    {
+      "id": 22,
+      "user_id": 1,
+      "cashier_name": "Admin",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T06:00:33.432Z"
+    },
+    {
+      "id": 23,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T11:24:14.877Z"
+    },
+    {
+      "id": 24,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 50,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T11:34:51.639Z"
+    },
+    {
+      "id": 25,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 300,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T11:39:22.733Z"
+    },
+    {
+      "id": 26,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 300,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T11:39:48.950Z"
+    },
+    {
+      "id": 27,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 300,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T12:58:41.090Z"
+    },
+    {
+      "id": 28,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 700,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T13:06:07.167Z"
+    },
+    {
+      "id": 29,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 300,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T13:11:34.166Z"
+    },
+    {
+      "id": 30,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 100,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T13:42:28.667Z"
+    },
+    {
+      "id": 31,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 150,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-05T13:49:48.126Z"
+    },
+    {
+      "id": 32,
+      "user_id": 4,
+      "cashier_name": "Victor",
+      "total_amount": 3450,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-06T10:17:09.197Z"
+    },
+    {
+      "id": 33,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 640,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-06T13:49:13.352Z"
+    },
+    {
+      "id": 34,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 650,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-07T06:11:56.906Z"
+    },
+    {
+      "id": 35,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 1200,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-07T06:13:33.796Z"
+    },
+    {
+      "id": 36,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 670,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T06:54:36.042Z"
+    },
+    {
+      "id": 37,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 1400,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T07:04:26.453Z"
+    },
+    {
+      "id": 38,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 300,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T08:13:48.035Z"
+    },
+    {
+      "id": 39,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 300,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T08:20:09.728Z"
+    },
+    {
+      "id": 40,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T08:23:03.879Z"
+    },
+    {
+      "id": 41,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 650,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T08:54:00.480Z"
+    },
+    {
+      "id": 42,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 650,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T08:54:35.026Z"
+    },
+    {
+      "id": 43,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 300,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T08:59:20.108Z"
+    },
+    {
+      "id": 44,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:05:35.316Z"
+    },
+    {
+      "id": 45,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:05:44.228Z"
+    },
+    {
+      "id": 46,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:05:47.512Z"
+    },
+    {
+      "id": 47,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:07:09.021Z"
+    },
+    {
+      "id": 48,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:07:12.934Z"
+    },
+    {
+      "id": 49,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:07:14.885Z"
+    },
+    {
+      "id": 50,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 250,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:07:18.564Z"
+    },
+    {
+      "id": 51,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 650,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:09:07.499Z"
+    },
+    {
+      "id": 52,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 700,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:10:18.555Z"
+    },
+    {
+      "id": 53,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 700,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:11:35.116Z"
+    },
+    {
+      "id": 54,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 650,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:15:31.748Z"
+    },
+    {
+      "id": 55,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 100,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:17:39.417Z"
+    },
+    {
+      "id": 56,
+      "user_id": 1,
+      "cashier_name": "Isaac",
+      "total_amount": 100,
+      "payment_method": "cash",
+      "transaction_ref": "CASH",
+      "created_at": "2026-12-08T09:19:05.286Z"
+    }
+  ],
+  "sale_items": [
+    {
+      "id": 1,
+      "sale_id": 1,
+      "product_id": 1,
+      "quantity": 1,
+      "unit_price": 10,
+      "cost_price": 2,
+      "subtotal": 10
+    },
+    {
+      "id": 2,
+      "sale_id": 2,
+      "product_id": 2,
+      "quantity": 1,
+      "unit_price": 750,
+      "cost_price": 450,
+      "subtotal": 750
+    },
+    {
+      "id": 3,
+      "sale_id": 3,
+      "product_id": 1,
+      "quantity": 1,
+      "unit_price": 10,
+      "cost_price": 2,
+      "subtotal": 10
+    },
+    {
+      "id": 4,
+      "sale_id": 4,
+      "product_id": 1,
+      "quantity": 1,
+      "unit_price": 10,
+      "cost_price": 2,
+      "subtotal": 10
+    },
+    {
+      "id": 5,
+      "sale_id": 5,
+      "product_id": 1,
+      "quantity": 1,
+      "unit_price": 10,
+      "cost_price": 2,
+      "subtotal": 10
+    },
+    {
+      "id": 6,
+      "sale_id": 6,
+      "product_id": 1,
+      "quantity": 1,
+      "unit_price": 10,
+      "cost_price": 2,
+      "subtotal": 10
+    },
+    {
+      "id": 7,
+      "sale_id": 7,
+      "product_id": 2,
+      "quantity": 1,
+      "unit_price": 750,
+      "cost_price": 450,
+      "subtotal": 750
+    },
+    {
+      "id": 8,
+      "sale_id": 8,
+      "product_id": 1,
+      "quantity": 10,
+      "unit_price": 10,
+      "cost_price": 2,
+      "subtotal": 100
+    },
+    {
+      "id": 9,
+      "sale_id": 9,
+      "product_id": 1,
+      "quantity": 1,
+      "unit_price": 10,
+      "cost_price": 2,
+      "subtotal": 10
+    },
+    {
+      "id": 10,
+      "sale_id": 10,
+      "product_id": 8,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 11,
+      "sale_id": 10,
+      "product_id": 6,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 12,
+      "sale_id": 10,
+      "product_id": 11,
+      "quantity": 1,
+      "unit_price": 100,
+      "cost_price": 0,
+      "subtotal": 100
+    },
+    {
+      "id": 13,
+      "sale_id": 10,
+      "product_id": 9,
+      "quantity": 3,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 150
+    },
+    {
+      "id": 14,
+      "sale_id": 10,
+      "product_id": 2,
+      "quantity": 1,
+      "unit_price": 950,
+      "cost_price": 450,
+      "subtotal": 950
+    },
+    {
+      "id": 15,
+      "sale_id": 11,
+      "product_id": 3,
+      "quantity": 2,
+      "unit_price": 700,
+      "cost_price": 500,
+      "subtotal": 1400
+    },
+    {
+      "id": 16,
+      "sale_id": 12,
+      "product_id": 3,
+      "quantity": 1,
+      "unit_price": 700,
+      "cost_price": 500,
+      "subtotal": 700
+    },
+    {
+      "id": 17,
+      "sale_id": 13,
+      "product_id": 6,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 18,
+      "sale_id": 14,
+      "product_id": 3,
+      "quantity": 1,
+      "unit_price": 700,
+      "cost_price": 500,
+      "subtotal": 700
+    },
+    {
+      "id": 19,
+      "sale_id": 15,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 20,
+      "sale_id": 16,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 21,
+      "sale_id": 17,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 22,
+      "sale_id": 18,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 23,
+      "sale_id": 19,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 24,
+      "sale_id": 20,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 25,
+      "sale_id": 21,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 26,
+      "sale_id": 22,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 27,
+      "sale_id": 23,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 28,
+      "sale_id": 24,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 29,
+      "sale_id": 25,
+      "product_id": 8,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 30,
+      "sale_id": 26,
+      "product_id": 8,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 31,
+      "sale_id": 27,
+      "product_id": 6,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 32,
+      "sale_id": 28,
+      "product_id": 3,
+      "quantity": 1,
+      "unit_price": 700,
+      "cost_price": 500,
+      "subtotal": 700
+    },
+    {
+      "id": 33,
+      "sale_id": 29,
+      "product_id": 8,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 34,
+      "sale_id": 30,
+      "product_id": 11,
+      "quantity": 1,
+      "unit_price": 100,
+      "cost_price": 0,
+      "subtotal": 100
+    },
+    {
+      "id": 35,
+      "sale_id": 31,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 36,
+      "sale_id": 31,
+      "product_id": 11,
+      "quantity": 1,
+      "unit_price": 100,
+      "cost_price": 0,
+      "subtotal": 100
+    },
+    {
+      "id": 37,
+      "sale_id": 32,
+      "product_id": 2,
+      "quantity": 1,
+      "unit_price": 950,
+      "cost_price": 450,
+      "subtotal": 950
+    },
+    {
+      "id": 38,
+      "sale_id": 32,
+      "product_id": 3,
+      "quantity": 1,
+      "unit_price": 700,
+      "cost_price": 500,
+      "subtotal": 700
+    },
+    {
+      "id": 39,
+      "sale_id": 32,
+      "product_id": 4,
+      "quantity": 1,
+      "unit_price": 650,
+      "cost_price": 450,
+      "subtotal": 650
+    },
+    {
+      "id": 40,
+      "sale_id": 32,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 41,
+      "sale_id": 32,
+      "product_id": 6,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 42,
+      "sale_id": 32,
+      "product_id": 7,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 43,
+      "sale_id": 32,
+      "product_id": 8,
+      "quantity": 1,
+      "unit_price": 300,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 44,
+      "sale_id": 33,
+      "product_id": 4,
+      "quantity": 1,
+      "unit_price": 640,
+      "discount_per_unit": 10,
+      "cost_price": 450,
+      "subtotal": 640
+    },
+    {
+      "id": 45,
+      "sale_id": 34,
+      "product_id": 3,
+      "quantity": 1,
+      "unit_price": 650,
+      "discount_per_unit": 50,
+      "cost_price": 500,
+      "subtotal": 650
+    },
+    {
+      "id": 46,
+      "sale_id": 35,
+      "product_id": 4,
+      "quantity": 2,
+      "unit_price": 600,
+      "discount_per_unit": 50,
+      "cost_price": 450,
+      "subtotal": 1200
+    },
+    {
+      "id": 47,
+      "sale_id": 36,
+      "product_id": 7,
+      "quantity": 1,
+      "unit_price": 270,
+      "discount_per_unit": 30,
+      "cost_price": 0,
+      "subtotal": 270
+    },
+    {
+      "id": 48,
+      "sale_id": 36,
+      "product_id": 9,
+      "quantity": 2,
+      "unit_price": 50,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 100
+    },
+    {
+      "id": 49,
+      "sale_id": 36,
+      "product_id": 6,
+      "quantity": 1,
+      "unit_price": 300,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 50,
+      "sale_id": 37,
+      "product_id": 3,
+      "quantity": 1,
+      "unit_price": 700,
+      "discount_per_unit": 0,
+      "cost_price": 500,
+      "subtotal": 700
+    },
+    {
+      "id": 51,
+      "sale_id": 37,
+      "product_id": 4,
+      "quantity": 1,
+      "unit_price": 650,
+      "discount_per_unit": 0,
+      "cost_price": 450,
+      "subtotal": 650
+    },
+    {
+      "id": 52,
+      "sale_id": 37,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 53,
+      "sale_id": 38,
+      "product_id": 9,
+      "quantity": 1,
+      "unit_price": 50,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 50
+    },
+    {
+      "id": 54,
+      "sale_id": 38,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 55,
+      "sale_id": 39,
+      "product_id": 6,
+      "quantity": 1,
+      "unit_price": 300,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 56,
+      "sale_id": 40,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 57,
+      "sale_id": 41,
+      "product_id": 4,
+      "quantity": 1,
+      "unit_price": 650,
+      "discount_per_unit": 0,
+      "cost_price": 450,
+      "subtotal": 650
+    },
+    {
+      "id": 58,
+      "sale_id": 42,
+      "product_id": 4,
+      "quantity": 1,
+      "unit_price": 650,
+      "discount_per_unit": 0,
+      "cost_price": 450,
+      "subtotal": 650
+    },
+    {
+      "id": 59,
+      "sale_id": 43,
+      "product_id": 6,
+      "quantity": 1,
+      "unit_price": 300,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 300
+    },
+    {
+      "id": 60,
+      "sale_id": 44,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 61,
+      "sale_id": 45,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 62,
+      "sale_id": 46,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 63,
+      "sale_id": 47,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 64,
+      "sale_id": 48,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 65,
+      "sale_id": 49,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 66,
+      "sale_id": 50,
+      "product_id": 5,
+      "quantity": 1,
+      "unit_price": 250,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 250
+    },
+    {
+      "id": 67,
+      "sale_id": 51,
+      "product_id": 4,
+      "quantity": 1,
+      "unit_price": 650,
+      "discount_per_unit": 0,
+      "cost_price": 450,
+      "subtotal": 650
+    },
+    {
+      "id": 68,
+      "sale_id": 52,
+      "product_id": 3,
+      "quantity": 1,
+      "unit_price": 700,
+      "discount_per_unit": 0,
+      "cost_price": 500,
+      "subtotal": 700
+    },
+    {
+      "id": 69,
+      "sale_id": 53,
+      "product_id": 3,
+      "quantity": 1,
+      "unit_price": 700,
+      "discount_per_unit": 0,
+      "cost_price": 500,
+      "subtotal": 700
+    },
+    {
+      "id": 70,
+      "sale_id": 54,
+      "product_id": 4,
+      "quantity": 1,
+      "unit_price": 650,
+      "discount_per_unit": 0,
+      "cost_price": 450,
+      "subtotal": 650
+    },
+    {
+      "id": 71,
+      "sale_id": 55,
+      "product_id": 11,
+      "quantity": 1,
+      "unit_price": 100,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 100
+    },
+    {
+      "id": 72,
+      "sale_id": 56,
+      "product_id": 11,
+      "quantity": 1,
+      "unit_price": 100,
+      "discount_per_unit": 0,
+      "cost_price": 0,
+      "subtotal": 100
+    }
+  ],
+  "expenses": [],
+  "commissions": [],
+  "customers": [
+    {
+      "id": 1,
+      "name": "OLENGURUONE SECONDARY SCHOOL",
+      "phone": "0720600141",
+      "kra_pin": "",
+      "address": "P.O. BOX 32, OLENGURUONE",
+      "note": "20000",
+      "created_at": "2026-12-07T16:43:02.489Z"
+    }
+  ],
+  "invoices": [
+    {
+      "id": 1001,
+      "customer_id": 1,
+      "customer_name": "Access Bank",
+      "customer_phone": "0115565995",
+      "customer_pin": "",
+      "customer_address": "OLENGURUONE",
+      "items": [
+        {
+          "name": "JK Copiers",
+          "quantity": 1,
+          "unit_price": 700,
+          "discount_per_unit": 0,
+          "subtotal": 700
+        }
+      ],
+      "total_discount": 0,
+      "total_amount": 700,
+      "status": "Unpaid",
+      "issued_by": "Isaac",
+      "created_at": "2026-12-07T10:24:55.194Z",
+      "due_date": "2026-12-21"
+    },
+    {
+      "id": 1002,
+      "customer_id": 1,
+      "customer_name": "OLENGURUONE SECONDARY SCHOOL",
+      "customer_phone": "0720600141",
+      "customer_pin": "",
+      "customer_address": "P.O. BOX 32, OLENGURUONE",
+      "items": [
+        {
+          "name": "USB Flash Drive 16GB",
+          "quantity": 1,
+          "unit_price": 950,
+          "discount_per_unit": 0,
+          "subtotal": 950
+        }
+      ],
+      "total_discount": 0,
+      "total_amount": 950,
+      "status": "Unpaid",
+      "issued_by": "Isaac",
+      "created_at": "2026-12-07T16:47:01.084Z",
+      "due_date": "2026-12-21"
+    }
+  ]
+}
