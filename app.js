@@ -1656,3 +1656,17 @@ async function loadReports() {
     </tr>
   `).join("");
 }
+// Automatically refreshes the active POS screen whenever Firebase receives an update
+window.onDatabaseSync = function () {
+  // 1. Always keep checkout product cards, stock badges, and customer dropdown fresh
+  if (typeof renderCheckoutProducts === "function") renderCheckoutProducts();
+  if (typeof populateCustomerDropdown === "function") populateCustomerDropdown();
+
+  // 2. Refresh whichever management table is currently visible on screen
+  if (typeof renderProductsTable === "function") renderProductsTable();
+  if (typeof renderReports === "function") renderReports();
+  if (typeof renderCustomersTable === "function") renderCustomersTable();
+  if (typeof renderExpenses === "function") renderExpenses();
+  if (typeof renderCommissions === "function") renderCommissions();
+  if (typeof renderStaffTable === "function") renderStaffTable();
+};
