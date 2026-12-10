@@ -181,6 +181,7 @@ function applyRolePermissions() {
   const badge = document.getElementById("role-badge");
   const productsTab = document.getElementById("tab-products");
   const reportsTab = document.getElementById("tab-reports");
+	const suppliersTab = document.getElementById("tab-suppliers");
   const staffTab = document.getElementById("tab-staff");
 const expensesTab = document.getElementById("tab-expenses");
 const commissionsTab = document.getElementById("tab-commissions");
@@ -192,6 +193,7 @@ const commissionsTab = document.getElementById("tab-commissions");
     productsTab?.classList.remove("hidden");
     reportsTab?.classList.remove("hidden");
     staffTab?.classList.remove("hidden");
+	  suppliersTab?.classList.remove("hidden");
 commissionsTab?.classList.remove("hidden");
 expensesTab?.classList.remove("hidden");
   } else {
@@ -199,6 +201,7 @@ expensesTab?.classList.remove("hidden");
     productsTab?.classList.add("hidden");
     reportsTab?.classList.add("hidden");
     staffTab?.classList.add("hidden");
+	  suppliersTab?.classList.add("hidden");
 expensesTab?.classList.add("hidden");
 commissionsTab?.classList.add("hidden");
   }
