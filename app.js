@@ -19,6 +19,8 @@ if (typeof initDatabase !== "function") {
         saveExpenses: (v) => localStorage.setItem("skylark_pos_expenses", JSON.stringify(v)),
         getCommissions: () => JSON.parse(localStorage.getItem("skylark_pos_commissions") || "[]"),
         saveCommissions: (v) => localStorage.setItem("skylark_pos_commissions", JSON.stringify(v)),
+		  getSuppliers: () => JSON.parse(localStorage.getItem("skylark_pos_suppliers") || "[]"),
+        saveSuppliers: (v) => localStorage.setItem("skylark_pos_suppliers", JSON.stringify(v)),
 	getCustomers: () => JSON.parse(localStorage.getItem("skylark_pos_customers") || "[]"),
 saveCustomers: (v) => localStorage.setItem("skylark_pos_customers", JSON.stringify(v)),
 getInvoices: () => JSON.parse(localStorage.getItem("skylark_pos_invoices") || "[]"),
@@ -43,6 +45,12 @@ if (window.posStore) {
   }
   if (typeof window.posStore.saveInvoices !== "function") {
     window.posStore.saveInvoices = (v) => localStorage.setItem("skylark_pos_invoices", JSON.stringify(v));
+  }
+	if (typeof window.posStore.getSuppliers !== "function") {
+    window.posStore.getSuppliers = () => JSON.parse(localStorage.getItem("skylark_pos_suppliers") || "[]");
+  }
+  if (typeof window.posStore.saveSuppliers !== "function") {
+    window.posStore.saveSuppliers = (v) => localStorage.setItem("skylark_pos_suppliers", JSON.stringify(v));
   }
 }
     await loadProducts();
