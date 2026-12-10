@@ -31,6 +31,7 @@ const memoryCache = {
   sale_items: [],
   expenses: [],
   customers: [],
+  suppliers: [],
   invoices: [],
   commissions: []
 };
@@ -86,6 +87,12 @@ const posStore = {
   getCommissions() {
     return memoryCache.commissions;
   },
+  getSuppliers() {
+  return memoryCache.suppliers;
+},
+saveSuppliers(suppliers) {
+  syncKey("suppliers", suppliers);
+},
   saveCommissions(commissions) {
     syncKey("commissions", commissions);
   }
@@ -103,6 +110,7 @@ async function initDatabase() {
   memoryCache.expenses = data.expenses || [];
   memoryCache.customers = data.customers || [];
   memoryCache.invoices = data.invoices || [];
+  memoryCache.suppliers = data.suppliers || [];
   memoryCache.commissions = data.commissions || [];
 
   // Save defaults to Firebase if this is the very first run
@@ -120,6 +128,7 @@ async function initDatabase() {
     memoryCache.customers = liveData.customers || [];
     memoryCache.invoices = liveData.invoices || [];
     memoryCache.commissions = liveData.commissions || [];
+    memoryCache.suppliers = liveData.suppliers || [];
 
     if (typeof window.onDatabaseSync === "function") {
       window.onDatabaseSync();
