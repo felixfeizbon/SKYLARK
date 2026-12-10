@@ -443,8 +443,9 @@
       <button type="button" onclick="switchTab('products')" id="tab-products" class="tab-btn">Products</button>
       <button type="button" onclick="switchTab('reports')" id="tab-reports" class="tab-btn">Reports</button>
 <button type="button" id="tab-expenses" onclick="switchTab('expenses')" class="nav-tab hidden">Expenses</button>
-<button type="button" id="tab-customers" onclick="switchTab('customers')" class="nav-tab">Customers</button>
-<button type="button" id="tab-commissions" onclick="switchTab('commissions')" class="nav-tab hidden">Insurance</button>
+<button type="button" id="tab-customers" onclick="switchTab('customers')" class="tab-btn">Customers</button>
+<button type="button" id="tab-suppliers" onclick="switchTab('suppliers')" class="tab-btn">Suppliers</button>
+<button type="button" id="tab-commissions" onclick="switchTab('commissions')" class="tab-btn hidden">Insurance</button>
 	<button type="button" onclick="switchTab('staff')" id="tab-staff" class="tab-btn">Staff</button>
       <button type="button" onclick="openChangePinModal()" class="tab-btn" style="background:#475569;">Change PIN</button>
       <button type="button" onclick="lockPOS()" class="tab-btn" style="background:#dc2626;">Lock</button>
@@ -679,6 +680,39 @@
         </tr>
       </thead>
       <tbody id="expense-table-body"></tbody>
+    </table>
+  </div>
+</section>
+	  <section id="view-suppliers" class="hidden">
+  <div class="card" style="margin-bottom:16px;">
+    <h2 style="margin-top:0; font-size:18px;">Supplier Directory</h2>
+    <form id="supplier-form" onsubmit="saveSupplier(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+      <input type="hidden" id="supp-id" />
+      <input type="text" id="supp-name" placeholder="Supplier / Distributor Name" required />
+      <input type="tel" id="supp-phone" placeholder="Phone (e.g. 0712345678)" required />
+      <input type="text" id="supp-pin" placeholder="KRA PIN (Optional)" />
+      <input type="text" id="supp-address" placeholder="Location / Contact Person (Optional)" />
+      <input type="text" id="supp-note" placeholder="Products / Terms / Notes" />
+      <button type="submit" class="btn-primary">Save Supplier</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+      <h3 style="margin:0;">Saved Suppliers</h3>
+      <input type="text" id="supplier-search" oninput="renderSuppliersTable()" placeholder="Search name or phone..." style="max-width:240px;" />
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Phone</th>
+          <th>KRA PIN</th>
+          <th>Location / Notes</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="supplier-table-body"></tbody>
     </table>
   </div>
 </section>
