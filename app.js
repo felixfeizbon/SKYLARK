@@ -332,13 +332,13 @@ function deleteStaffMember(id) {
 
 // ==================== NAVIGATION ====================
 function switchTab(tabName) {
-const adminOnlyTabs = ["products", "reports", "expenses", "commissions", "staff"];
+const adminOnlyTabs = ["products", "reports", "expenses", "commissions", "suppliers", "staff"];
   if (adminOnlyTabs.includes(tabName) && (!currentUser || currentUser.role !== "admin")) {
     alert("Admin access required.");
     tabName = "checkout";
   }
 
-  ["checkout", "products", "reports", "expenses", "customers", "commissions", "staff"].forEach(t => {
+  ["checkout", "products", "reports", "expenses", "customers", "commissions", "suppliers", "staff"].forEach(t => {
     document.getElementById(`view-${t}`)?.classList.add("hidden");
     document.getElementById(`tab-${t}`)?.classList.remove("active");
   });
