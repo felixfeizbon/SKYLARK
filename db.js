@@ -8,10 +8,10 @@ const FIREBASE_CONFIG = {
   appId: "1:836845636656:web:c247dec71d86097848f1f5",
   measurementId: "G-1GQC50TRWC"
 };
-const STORAGE_KEY_PRODUCTS = "quickpos_products_v1";
-const STORAGE_KEY_SALES = "quickpos_sales_v1";
-const STORAGE_KEY_SALE_ITEMS = "quickpos_sale_items_v1";
-const STORAGE_KEY_USERS = "quickpos_users_v1";
+
+// Initialize Firebase
+firebase.initializeApp(FIREBASE_CONFIG);
+const db = firebase.database();
 
 const DEFAULT_USERS = [
   { id: 1, name: "Admin", pin: "1234", role: "admin" },
@@ -23,68 +23,106 @@ const DEFAULT_PRODUCTS = [
   { id: 2, barcode: "1002", name: "USB Flash Drive 16GB", cost_price: 450, selling_price: 750, stock_quantity: 15 }
 ];
 
-const posStore = {
-  getUsers() {
-    const raw = localStorage.getItem(STORAGE_KEY_USERS);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(DEFAULT_USERS));
-      return [...DEFAULT_USERS];
-    }
-    return JSON.parse(raw);
-  },
-  saveUsers(list) {
-    localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(list));
-  },
-  getProducts() {
-    const raw = localStorage.getItem(STORAGE_KEY_PRODUCTS);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(DEFAULT_PRODUCTS));
-      return [...DEFAULT_PRODUCTS];
-    }
-    return JSON.parse(raw);
-  },
-  saveProducts(list) {
-    localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(list));
-  },
-  getSales() {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY_SALES) || "[]");
-  },
-  saveSales(list) {
-    localStorage.setItem(STORAGE_KEY_SALES, JSON.stringify(list));
-  },
-  getSaleItems() {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY_SALE_ITEMS) || "[]");
-  },
-  saveSaleItems(list) {
-    localStorage.setItem(STORAGE_KEY_SALE_ITEMS, JSON.stringify(list));
-  },
-getExpenses() {
-  return JSON.parse(localStorage.getItem("skylark_pos_expenses") || "[]");
-},
-saveExpenses(expenses) {
-  localStorage.setItem("skylark_pos_expenses", JSON.stringify(expenses));
-},
-getCustomers() {
-  return JSON.parse(localStorage.getItem("skylark_pos_customers") || "[]");
-},
-saveCustomers(customers) {
-  localStorage.setItem("skylark_pos_customers", JSON.stringify(customers));
-},
-getInvoices() {
-  return JSON.parse(localStorage.getItem("skylark_pos_invoices") || "[]");
-},
-saveInvoices(invoices) {
-  localStorage.setItem("skylark_pos_invoices", JSON.stringify(invoices));
-},
-getCommissions() {
-  return JSON.parse(localStorage.getItem("skylark_pos_commissions") || "[]");
-},
-saveCommissions(commissions) {
-  localStorage.setItem("skylark_pos_commissions", JSON.stringify(commissions));
-}
+// Local memory cache so app.js works instantly without rewriting functions
+const memoryCache = {
+  users: [],
+  products: [],
+  sales: [],
+  sale_items: [],
+  expenses: [],
+  customers: [],
+  invoices: [],
+  commissions: []
 };
 
+function syncKey(key, list) {
+  memoryCache[key] = list;
+  db.ref("pos_data/" + key).set(list);
+}
+
+const posStore = {
+  getUsers() {
+    return memoryCache.users;
+  },
+  saveUsers(list) {
+    syncKey("users", list);
+  },
+  getProducts() {
+    return memoryCache.products;
+  },
+  saveProducts(list) {
+    syncKey("products", list);
+  },
+  getSales() {
+    return memoryCache.sales;
+  },
+  saveSales(list) {
+    syncKey("sales", list);
+  },
+  getSaleItems() {
+    return memoryCache.sale_items;
+  },
+  saveSaleItems(list) {
+    syncKey("sale_items", list);
+  },
+  getExpenses() {
+    return memoryCache.expenses;
+  },
+  saveExpenses(expenses) {
+    syncKey("expenses", expenses);
+  },
+  getCustomers() {
+    return memoryCache.customers;
+  },
+  saveCustomers(customers) {
+    syncKey("customers", customers);
+  },
+  getInvoices() {
+    return memoryCache.invoices;
+  },
+  saveInvoices(invoices) {
+    syncKey("invoices", invoices);
+  },
+  getCommissions() {
+    return memoryCache.commissions;
+  },
+  saveCommissions(commissions) {
+    syncKey("commissions", commissions);
+  }
+};
+
+// Loads cloud data before app starts & listens for live updates from other devices
 async function initDatabase() {
-  posStore.getUsers();
-  posStore.getProducts();
+  const snapshot = await db.ref("pos_data").once("value");
+  const data = snapshot.val() || {};
+
+  memoryCache.users = data.users || [...DEFAULT_USERS];
+  memoryCache.products = data.products || [...DEFAULT_PRODUCTS];
+  memoryCache.sales = data.sales || [];
+  memoryCache.sale_items = data.sale_items || [];
+  memoryCache.expenses = data.expenses || [];
+  memoryCache.customers = data.customers || [];
+  memoryCache.invoices = data.invoices || [];
+  memoryCache.commissions = data.commissions || [];
+
+  // Save defaults to Firebase if this is the very first run
+  if (!data.users) syncKey("users", memoryCache.users);
+  if (!data.products) syncKey("products", memoryCache.products);
+
+  // Keep memoryCache updated automatically when another device makes a sale or edit
+  db.ref("pos_data").on("value", (liveSnap) => {
+    const liveData = liveSnap.val() || {};
+    memoryCache.users = liveData.users || [];
+    memoryCache.products = liveData.products || [];
+    memoryCache.sales = liveData.sales || [];
+    memoryCache.sale_items = liveData.sale_items || [];
+    memoryCache.expenses = liveData.expenses || [];
+    memoryCache.customers = liveData.customers || [];
+    memoryCache.invoices = liveData.invoices || [];
+    memoryCache.commissions = liveData.commissions || [];
+
+    if (typeof window.onDatabaseSync === "function") {
+      window.onDatabaseSync();
+    }
+  });
 }
