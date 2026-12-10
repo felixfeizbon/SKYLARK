@@ -1262,8 +1262,9 @@ const itemRows = items.map((item, idx) => {
         <div style="margin-top:4px;">Paid via: ${String(method).toUpperCase()} (${ref})</div>
         <div style="margin-top:2px;">Served by: ${servedBy}</div>
         <div style="border-top:1px dashed #000; margin-top:6px; padding-top:4px; text-align:center; font-size:9px;">
-          Goods once sold are not returnable.<br/>
-          Thank you for shopping with us!
+          Thank you for your business! Visit us again soon.<br/>
+		  Goods once sold are not returnable.
+          
         </div>
       </div>
     </div>
