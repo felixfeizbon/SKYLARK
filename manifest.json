@@ -1,9 +1,9 @@
 {
-  "name": "Offline POS System",
-  "short_name": "MyPOS",
+  "name": "SkylarkPOS",
+  "short_name": "SkylarkPOS",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f8fafc",
+  "background_color": "#f1f5f9",
   "theme_color": "#0f172a",
   "icons": [
     {
