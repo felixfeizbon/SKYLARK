@@ -333,6 +333,17 @@ function deleteStaffMember(id) {
   }
 }
 
+function saveSupplier(event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can save suppliers.");
+    return;
+  }
+
 // ==================== NAVIGATION ====================
 function switchTab(tabName) {
 const adminOnlyTabs = ["products", "reports", "expenses", "commissions", "suppliers", "staff"];
