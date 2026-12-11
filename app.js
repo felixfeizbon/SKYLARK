@@ -68,28 +68,55 @@ if (typeof populateCheckoutCustomers === "function") populateCheckoutCustomers()
 });
 
 // ==================== PIN AUTH & ROLES ====================
-function handlePinLogin(e) {
-  e.preventDefault();
-  const pin = document.getElementById("pin-input").value.trim();
-  const users = posStore.getUsers();
-  const matchedUser = users.find(u => String(u.pin).trim() === pin);
+<div id="login-screen">
+  <div class="login-box">
+    <h2 style="margin:0 0 4px 0; font-size:22px; color:#0f172a;">SkylarkPOS</h2>
+    <p style="margin:0 0 14px 0; font-size:13px; color:#64748b;">Enter Staff Name & PIN to Unlock</p>
 
-  if (!matchedUser) {
-    document.getElementById("login-error").classList.remove("hidden");
-    document.getElementById("pin-input").value = "";
-    document.getElementById("pin-input").focus();
-    return;
-  }
+    <form onsubmit="handlePinLogin(event)">
+      <div style="text-align:left; margin-bottom:10px;">
+        <label for="username-input" style="display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:4px;">
+          Username (Staff Name)
+        </label>
+        <input
+          type="text"
+          id="username-input"
+          placeholder="Enter staff name"
+          autocomplete="username"
+          required
+          autofocus
+          style="width:100%; padding:10px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:6px; font-size:14px;"
+        />
+      </div>
 
-  currentUser = matchedUser;
-  document.getElementById("login-error").classList.add("hidden");
-  document.getElementById("pin-input").value = "";
-  document.getElementById("login-screen").classList.add("hidden");
+      <div style="text-align:left; margin-bottom:12px;">
+        <label for="pin-input" style="display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:4px;">
+          PIN
+        </label>
+        <input
+          type="password"
+          id="pin-input"
+          class="pin-input"
+          maxlength="6"
+          inputmode="numeric"
+          placeholder="- - - - - -"
+          autocomplete="current-password"
+          required
+        />
+      </div>
 
-  applyRolePermissions();
-  switchTab("checkout");
-}
+      <div id="login-error" class="hidden" style="color:#dc2626; font-size:13px; margin-bottom:10px;">
+        Invalid staff name or PIN
+      </div>
 
+      <button type="submit" class="btn-primary" style="width:100%; padding:11px; font-size:15px;">
+        Unlock POS
+      </button>
+    </form>
+
+    <p style="margin:14px 0 0 0; font-size:11px; color:#94a3b8;">⛔ Unauthorized access NOT ALLOWED ⛔</p>
+  </div>
+</div>
 function lockPOS() {
   currentUser = null;
   document.getElementById("login-screen").classList.remove("hidden");
