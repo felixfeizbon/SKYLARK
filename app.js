@@ -502,6 +502,8 @@ const adminOnlyTabs = ["products", "reports", "expenses", "commissions", "suppli
   setDefaultExpenseDate();
   renderExpensesTable();
   document.getElementById("exp-amount")?.focus();
+} else if (tabName === "suppliers" && typeof renderSuppliersTable === "function") {
+  renderSuppliersTable();
   } else if (tabName === "customers") {
     renderCustomersTable();
     document.getElementById("cust-name")?.focus(); 
