@@ -574,6 +574,31 @@
     </table>
   </div>
 </section>
+<div class="card" style="margin-top:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+      <h3 style="margin:0;">Customer Invoices (Running &amp; Past)</h3>
+      <select id="invoice-status-filter" onchange="renderInvoicesTable()" style="max-width:180px;">
+        <option value="Unpaid">Open / Unpaid Only</option>
+        <option value="All">All Invoices</option>
+        <option value="Paid">Paid Only</option>
+      </select>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Invoice #</th>
+          <th>Customer</th>
+          <th>Opened</th>
+          <th>Due Date</th>
+          <th>Items</th>
+          <th>Total (KES)</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="invoice-table-body"></tbody>
+    </table>
+  </div>
 
     <!-- PRODUCTS VIEW -->
     <section id="view-products" class="hidden">
