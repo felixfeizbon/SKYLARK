@@ -885,6 +885,97 @@ const totalDiscount = cart.reduce((sum, item) => {
   document.getElementById("pos-search").focus();
 }
 
+function toggleCustomReportDeleteDates() {
+  const period = document.getElementById("report-delete-period")?.value;
+  const fromEl = document.getElementById("report-delete-from");
+  const toEl = document.getElementById("report-delete-to");
+  const showCustom = period === "custom";
+  if (fromEl) fromEl.style.display = showCustom ? "inline-block" : "none";
+  if (toEl) toEl.style.display = showCustom ? "inline-block" : "none";
+}
+
+function getReportDeleteBounds(period) {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+  if (period === "today") {
+    return { start: startOfToday, end: endOfToday, label: "Today" };
+  }
+
+  if (period === "week") {
+    const start = new Date(startOfToday);
+    start.setDate(start.getDate() - 6);
+    return { start, end: endOfToday, label: "the last 7 days" };
+  }
+
+  if (period === "month") {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    return { start, end: endOfToday, label: "this month" };
+  }
+
+  const fromVal = document.getElementById("report-delete-from")?.value;
+  const toVal = document.getElementById("report-delete-to")?.value;
+  if (!fromVal || !toVal) {
+    alert("Please select both a Start Date and an End Date.");
+    return null;
+  }
+
+  const [fy, fm, fd] = fromVal.split("-").map(Number);
+  const [ty, tm, td] = toVal.split("-").map(Number);
+  const start = new Date(fy, fm - 1, fd, 0, 0, 0, 0);
+  const end = new Date(ty, tm - 1, td, 23, 59, 59, 999);
+
+  if (start > end) {
+    alert("Start Date cannot be after End Date.");
+    return null;
+  }
+
+  return { start, end, label: `${fromVal} to ${toVal}` };
+}
+
+function deleteReportPeriod() {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can delete report records.");
+    return;
+  }
+
+  const period = document.getElementById("report-delete-period")?.value || "today";
+  const bounds = getReportDeleteBounds(period);
+  if (!bounds) return;
+
+  const sales = typeof posStore.getSales === "function" ? posStore.getSales() : [];
+  const matchingSales = sales.filter(sale => {
+    const d = new Date(sale.created_at || sale.date);
+    if (Number.isNaN(d.getTime())) return false;
+    return d >= bounds.start && d <= bounds.end;
+  });
+
+  if (matchingSales.length === 0) {
+    alert(`No sales records found for ${bounds.label}.`);
+    return;
+  }
+
+  const totalAmount = matchingSales.reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+  const confirmed = confirm(
+    `Delete ${matchingSales.length} sale record(s) totaling KES ${totalAmount.toFixed(2)} for ${bounds.label}?\n\n` +
+    `Tip: Export a JSON backup first if you might need this period later.`
+  );
+  if (!confirmed) return;
+
+  const remainingSales = sales.filter(sale => {
+    const d = new Date(sale.created_at || sale.date);
+    if (Number.isNaN(d.getTime())) return true;
+    return d < bounds.start || d > bounds.end;
+  });
+
+  posStore.saveSales(remainingSales);
+
+  if (typeof renderReports === "function") renderReports();
+  if (typeof loadReports === "function") loadReports();
+  alert(`Deleted ${matchingSales.length} record(s) for ${bounds.label}.`);
+}
+
 // ==================== EXPENSE TRACKING ====================
 function setDefaultExpenseDate() {
   const dateEl = document.getElementById("exp-date");
