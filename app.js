@@ -1160,6 +1160,98 @@ function deleteCommission(id) {
   renderCommissionsTable();
 }
 // ==================== CUMULATIVE / RUNNING INVOICES ====================
+function renderInvoicesTable() {
+  const tbody = document.getElementById("invoice-table-body");
+  if (!tbody) return;
+
+  const filter = document.getElementById("invoice-status-filter")?.value || "Unpaid";
+  const list = (typeof posStore?.getInvoices === "function" ? [...posStore.getInvoices()] : [])
+    .filter(inv => filter === "All" || inv.status === filter)
+    .reverse();
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" style="padding:12px; color:#64748b; text-align:center;">No invoices found for this filter.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(inv => {
+    const items = Array.isArray(inv.items) ? inv.items : [];
+    const isPaid = String(inv.status || "").toLowerCase() === "paid";
+    return `
+      <tr>
+        <td class="mono" style="font-weight:700;">INV-${inv.id}</td>
+        <td style="font-weight:600;">${inv.customer_name}</td>
+        <td>${new Date(inv.created_at).toLocaleDateString()}</td>
+        <td>${inv.due_date || "-"}</td>
+        <td>${items.length} line(s)</td>
+        <td style="font-weight:700;">KES ${Number(inv.total_amount || 0).toFixed(2)}</td>
+        <td>
+          <span style="padding:2px 8px; border-radius:4px; font-size:12px; font-weight:700; background:${isPaid ? "#dcfce7; color:#166534" : "#fef3c7; color:#92400e"};">
+            ${String(inv.status || "Unpaid").toUpperCase()}
+          </span>
+        </td>
+        <td style="white-space:nowrap;">
+          <button type="button" onclick="printInvoiceById(${inv.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; text-decoration:underline; margin-right:8px;">Print</button>
+          ${!isPaid ? `
+            <button type="button" onclick="markInvoicePaid(${inv.id})" style="background:none; border:none; color:#059669; cursor:pointer; text-decoration:underline; margin-right:8px;">Mark Paid</button>
+          ` : ""}
+          <button type="button" onclick="deleteInvoice(${inv.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; text-decoration:underline;">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function printInvoiceById(id) {
+  const inv = posStore.getInvoices().find(i => Number(i.id) === Number(id));
+  if (!inv) return;
+  printInvoice(inv);
+}
+
+function markInvoicePaid(id) {
+  const invoices = posStore.getInvoices();
+  const inv = invoices.find(i => Number(i.id) === Number(id));
+  if (!inv || String(inv.status || "").toLowerCase() === "paid") return;
+
+  const method = prompt(`Payment method for INV-${inv.id} (cash / mpesa / card):`, "mpesa");
+  if (!method) return;
+  const ref = prompt("Transaction Reference / Receipt #:", method.toLowerCase() === "cash" ? "CASH" : "") || "INV-" + inv.id;
+
+  inv.status = "Paid";
+  inv.paid_at = new Date().toISOString();
+  inv.payment_method = method.toLowerCase();
+  inv.transaction_ref = ref.trim();
+  posStore.saveInvoices(invoices);
+
+  const sales = posStore.getSales();
+  const saleId = sales.length ? Math.max(...sales.map(s => Number(s.id) || 0)) + 1 : 1;
+  sales.push({
+    id: saleId,
+    user_id: currentUser ? currentUser.id : 1,
+    cashier_name: currentUser ? currentUser.name : "Admin",
+    total_amount: Number(inv.total_amount || 0),
+    payment_method: inv.payment_method,
+    transaction_ref: `${inv.transaction_ref} (INV-${inv.id})`,
+    created_at: inv.paid_at
+  });
+  posStore.saveSales(sales);
+
+  renderInvoicesTable();
+  if (confirm(`INV-${inv.id} marked as Paid. Print final paid invoice now?`)) {
+    printInvoice(inv);
+  }
+}
+
+function deleteInvoice(id) {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can delete invoices.");
+    return;
+  }
+  if (!confirm(`Delete INV-${id}?`)) return;
+  posStore.saveInvoices(posStore.getInvoices().filter(i => Number(i.id) !== Number(id)));
+  renderInvoicesTable();
+}
+
 function createInvoiceFromCart() {
   if (cart.length === 0) {
     alert("Add items to the cart first.");
