@@ -1431,6 +1431,141 @@ const logoHtml = `
   window.print();
   document.title = prevTitle;
 }
+// ==================== PRINTABLE DELIVERY NOTES ====================
+function createDeliveryNoteFromCart() {
+  if (cart.length === 0) {
+    alert("Add items to the cart first.");
+    return;
+  }
+
+  const custIdRaw = document.getElementById("checkout-customer")?.value;
+  const customers = posStore.getCustomers();
+  const customer = custIdRaw
+    ? customers.find(c => c.id === Number(custIdRaw))
+    : null;
+
+  const recipientName = customer
+    ? customer.name
+    : prompt("Enter Customer / Recipient Name for this Delivery Note:");
+  if (!recipientName || !recipientName.trim()) return;
+
+  const deliveryRef = prompt("Optional Reference (e.g. Invoice #, Vehicle/Rider, or Note):", "") ?? "";
+  const createdAt = new Date();
+
+  const deliveryNotes = posStore.getDeliveryNotes();
+  const noteId = deliveryNotes.length ? Math.max(...deliveryNotes.map(d => d.id)) + 1 : 1001;
+
+  const noteRecord = {
+    id: noteId,
+    customer_id: customer ? customer.id : null,
+    customer_name: recipientName.trim(),
+    customer_phone: customer ? customer.phone : "",
+    customer_pin: customer ? (customer.kra_pin || "") : "",
+    customer_address: customer ? (customer.address || "") : "",
+    reference_note: deliveryRef.trim(),
+    items: cart.map(item => ({
+      name: item.name,
+      quantity: item.quantity,
+      unit_price: Number(item.net_unit_price ?? item.unit_price ?? 0),
+      subtotal: Number(item.subtotal || 0)
+    })),
+    total_qty: cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
+    dispatched_by: currentUser ? currentUser.name : "Admin",
+    created_at: createdAt.toISOString()
+  };
+
+  deliveryNotes.push(noteRecord);
+  posStore.saveDeliveryNotes(deliveryNotes);
+
+  printDeliveryNote(noteRecord);
+  clearCart();
+}
+
+function printDeliveryNote(dn) {
+  const printArea = document.getElementById("receipt-print-area");
+  if (!printArea) {
+    alert("Print area missing in HTML.");
+    return;
+  }
+
+  const rowsHtml = dn.items.map((item, idx) => `
+    <tr>
+      <td style="padding:8px; border:1px solid #cbd5e1;">${idx + 1}</td>
+      <td style="padding:8px; border:1px solid #cbd5e1;">${item.name}</td>
+      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right; font-weight:600;">${item.quantity}</td>
+      <td style="padding:8px; border:1px solid #cbd5e1; text-align:center;">________</td>
+      <td style="padding:8px; border:1px solid #cbd5e1;"></td>
+    </tr>
+  `).join("");
+
+  printArea.innerHTML = `
+    <div style="width:100%; max-width:190mm; margin:0 auto; font-family:Arial, sans-serif; color:#0f172a; padding:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:16px;">
+        <div>
+          <h1 style="margin:0; font-size:20px;">SKYLARK AFRICA MERCHANT</h1>
+          <div style="font-size:12px; line-height:1.5; margin-top:4px;">
+            P.O. Box 210-20152, OLENGURUONE-KENYA<br/>
+            TEL: 0729635057 / 0110070389<br/>
+            KRA PIN: P057584555G
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:20px; font-weight:800; letter-spacing:0.5px;">DELIVERY NOTE</div>
+          <div style="font-size:13px; margin-top:4px;">
+            <strong>Delivery #:</strong> DN-${dn.id}<br/>
+            <strong>Date:</strong> ${new Date(dn.created_at).toLocaleDateString()}<br/>
+            ${dn.reference_note ? `<strong>Ref / Note:</strong> ${dn.reference_note}<br/>` : ""}
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; font-size:13px;">
+        <strong>DELIVER TO:</strong><br/>
+        <span style="font-size:15px; font-weight:700;">${dn.customer_name}</span><br/>
+        ${dn.customer_phone ? `Tel: ${dn.customer_phone}<br/>` : ""}
+        ${dn.customer_pin ? `KRA PIN: ${dn.customer_pin}<br/>` : ""}
+        ${dn.customer_address ? `${dn.customer_address}` : ""}
+      </div>
+
+      <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:18px;">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:45px;">#</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left;">Item Description</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:90px;">Qty Sent</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:center; width:100px;">Qty Rec'd</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:140px;">Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+
+      <div style="font-size:13px; margin-bottom:24px;">
+        <strong>Total Items / Quantity Dispatched:</strong> ${dn.total_qty}
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:28px; font-size:12.5px; margin-top:20px;">
+        <div style="border-top:1px solid #475569; padding-top:8px;">
+          <strong>Dispatched / Prepared By:</strong> ${dn.dispatched_by}<br/>
+          Signature &amp; Stamp: _______________________<br/>
+          Date: _______________________
+        </div>
+        <div style="border-top:1px solid #475569; padding-top:8px;">
+          <strong>Received By (Name):</strong> _______________________<br/>
+          Signature &amp; Stamp: _______________________<br/>
+          Date: _______________________
+        </div>
+      </div>
+    </div>
+  `;
+
+  const prevTitle = document.title;
+  document.title = `Skylark_Delivery_Note_${dn.id}`;
+  window.print();
+  document.title = prevTitle;
+}
 
 // ==================== REPORT EXPORTS (PDF & EXCEL) ====================
 function getCurrentReportData() {
