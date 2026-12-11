@@ -333,6 +333,7 @@ function deleteStaffMember(id) {
   }
 }
 
+// ==================== SUPPLIER DIRECTORY (ADMIN ONLY) ====================
 function saveSupplier(event) {
   if (event) {
     event.preventDefault();
@@ -343,6 +344,137 @@ function saveSupplier(event) {
     alert("Only Admin can save suppliers.");
     return;
   }
+
+  const nameInput = document.getElementById("supplier-name");
+  const phoneInput = document.getElementById("supplier-phone");
+  const pinInput = document.getElementById("supplier-pin");
+  const locationInput = document.getElementById("supplier-location");
+  const notesInput = document.getElementById("supplier-notes");
+  const editIdInput = document.getElementById("supplier-edit-id");
+
+  const name = nameInput?.value.trim() || "";
+  const phone = phoneInput?.value.trim() || "";
+  const kraPin = pinInput?.value.trim() || "";
+  const location = locationInput?.value.trim() || "";
+  const notes = notesInput?.value.trim() || "";
+
+  if (!name) {
+    alert("Please enter a supplier name.");
+    nameInput?.focus();
+    return;
+  }
+
+  const suppliers = typeof posStore.getSuppliers === "function" ? posStore.getSuppliers() : [];
+  const editingId = editIdInput?.value ? Number(editIdInput.value) : null;
+
+  if (editingId) {
+    const idx = suppliers.findIndex(s => Number(s.id) === editingId);
+    if (idx !== -1) {
+      suppliers[idx] = {
+        ...suppliers[idx],
+        name,
+        phone,
+        kra_pin: kraPin,
+        location,
+        notes,
+        updated_at: new Date().toISOString()
+      };
+    }
+  } else {
+    const nextId = suppliers.length ? Math.max(...suppliers.map(s => Number(s.id) || 0)) + 1 : 1;
+    suppliers.push({
+      id: nextId,
+      name,
+      phone,
+      kra_pin: kraPin,
+      location,
+      notes,
+      created_at: new Date().toISOString()
+    });
+  }
+
+  posStore.saveSuppliers(suppliers);
+
+  if (nameInput) nameInput.value = "";
+  if (phoneInput) phoneInput.value = "";
+  if (pinInput) pinInput.value = "";
+  if (locationInput) locationInput.value = "";
+  if (notesInput) notesInput.value = "";
+  if (editIdInput) editIdInput.value = "";
+
+  renderSuppliersTable();
+}
+
+function renderSuppliersTable() {
+  const tbody = document.getElementById("supplier-table-body");
+  if (!tbody) return;
+
+  const query = (document.getElementById("supplier-search")?.value || "").trim().toLowerCase();
+  const suppliers = (typeof posStore?.getSuppliers === "function" ? posStore.getSuppliers() : [])
+    .filter(s =>
+      !query ||
+      String(s.name || "").toLowerCase().includes(query) ||
+      String(s.phone || "").toLowerCase().includes(query) ||
+      String(s.location || "").toLowerCase().includes(query) ||
+      String(s.notes || "").toLowerCase().includes(query)
+    );
+
+  if (suppliers.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="padding:12px; color:#64748b; text-align:center;">No suppliers saved yet.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = suppliers.map(s => {
+    const locNotes = [s.location, s.notes].filter(Boolean).join(" - ") || "-";
+    return `
+      <tr>
+        <td style="font-weight:600;">${s.name}</td>
+        <td>${s.phone || "-"}</td>
+        <td class="mono">${s.kra_pin || "-"}</td>
+        <td>${locNotes}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" onclick="editSupplier(${s.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; text-decoration:underline; margin-right:8px;">Edit</button>
+          <button type="button" onclick="deleteSupplier(${s.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; text-decoration:underline;">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function editSupplier(id) {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can edit suppliers.");
+    return;
+  }
+  const suppliers = typeof posStore.getSuppliers === "function" ? posStore.getSuppliers() : [];
+  const s = suppliers.find(item => Number(item.id) === Number(id));
+  if (!s) return;
+
+  const nameInput = document.getElementById("supplier-name");
+  const phoneInput = document.getElementById("supplier-phone");
+  const pinInput = document.getElementById("supplier-pin");
+  const locationInput = document.getElementById("supplier-location");
+  const notesInput = document.getElementById("supplier-notes");
+  const editIdInput = document.getElementById("supplier-edit-id");
+
+  if (nameInput) nameInput.value = s.name || "";
+  if (phoneInput) phoneInput.value = s.phone || "";
+  if (pinInput) pinInput.value = s.kra_pin || "";
+  if (locationInput) locationInput.value = s.location || "";
+  if (notesInput) notesInput.value = s.notes || "";
+  if (editIdInput) editIdInput.value = s.id;
+}
+
+function deleteSupplier(id) {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can delete suppliers.");
+    return;
+  }
+  if (!confirm("Delete this supplier?")) return;
+  const suppliers = typeof posStore.getSuppliers === "function" ? posStore.getSuppliers() : [];
+  posStore.saveSuppliers(suppliers.filter(item => Number(item.id) !== Number(id)));
+  renderSuppliersTable();
+}
 
 // ==================== NAVIGATION ====================
 function switchTab(tabName) {
