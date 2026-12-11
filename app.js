@@ -1580,7 +1580,8 @@ function exportPOSBackup() {
       expenses: safeGet(posStore.getExpenses),
       commissions: safeGet(posStore.getCommissions),
       customers: safeGet(posStore.getCustomers),
-      invoices: safeGet(posStore.getInvoices)
+      invoices: safeGet(posStore.getInvoices),
+		delivery_notes: safeGet(posStore.getDeliveryNotes)
     };
 
     const jsonStr = JSON.stringify(backupData, null, 2);
@@ -1622,6 +1623,7 @@ function importPOSBackup(event) {
       if (Array.isArray(data.commissions) && typeof posStore.saveCommissions === "function") posStore.saveCommissions(data.commissions);
       if (Array.isArray(data.customers) && typeof posStore.saveCustomers === "function") posStore.saveCustomers(data.customers);
       if (Array.isArray(data.invoices) && typeof posStore.saveInvoices === "function") posStore.saveInvoices(data.invoices);
+		if (Array.isArray(data.delivery_notes) && typeof posStore.saveDeliveryNotes === "function") posStore.saveDeliveryNotes(data.delivery_notes);
 
       if (typeof loadProducts === "function") await loadProducts();
       if (typeof renderStaffTable === "function") renderStaffTable();
