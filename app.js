@@ -52,6 +52,7 @@ if (window.posStore) {
   if (typeof window.posStore.saveSuppliers !== "function") {
     window.posStore.saveSuppliers = (v) => localStorage.setItem("skylark_pos_suppliers", JSON.stringify(v));
   }
+	if (typeof renderSuppliersTable === "function") renderSuppliersTable();
 }
     await loadProducts();
 if (typeof populateCheckoutCustomers === "function") populateCheckoutCustomers();
