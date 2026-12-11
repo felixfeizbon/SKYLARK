@@ -738,11 +738,12 @@
     <h2 style="margin-top:0; font-size:18px;">Supplier Directory</h2>
     <form id="supplier-form" onsubmit="saveSupplier(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
       <input type="hidden" id="supp-id" />
-      <input type="text" id="supp-name" placeholder="Supplier / Distributor Name" required />
-      <input type="tel" id="supp-phone" placeholder="Phone (e.g. 0712345678)" required />
-      <input type="text" id="supp-pin" placeholder="KRA PIN (Optional)" />
-      <input type="text" id="supp-address" placeholder="Location / Contact Person (Optional)" />
-      <input type="text" id="supp-note" placeholder="Products / Terms / Notes" />
+<input type="text" id="supplier-name" placeholder="Supplier Name" />
+<input type="text" id="supplier-phone" placeholder="Phone (e.g. 0712345678)" />
+<input type="text" id="supplier-pin" placeholder="KRA PIN (Optional)" />
+<input type="text" id="supplier-location" placeholder="Location" />
+<input type="text" id="supplier-notes" placeholder="Notes / Supplies" />
+<input type="hidden" id="supplier-edit-id" />
       <button type="button" onclick="saveSupplier(event)">Save Supplier</button>
     </form>
   </div>
