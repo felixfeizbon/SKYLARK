@@ -33,6 +33,7 @@ const memoryCache = {
   customers: [],
   suppliers: [],
   invoices: [],
+  delivery_notes: [],
   commissions: []
 };
 
@@ -84,6 +85,12 @@ const posStore = {
   saveInvoices(invoices) {
     syncKey("invoices", invoices);
   },
+  getDeliveryNotes() {
+    return memoryCache.delivery_notes;
+  },
+  saveDeliveryNotes(deliveryNotes) {
+    syncKey("delivery_notes", deliveryNotes);
+  },
   getCommissions() {
     return memoryCache.commissions;
   },
@@ -110,6 +117,7 @@ async function initDatabase() {
   memoryCache.expenses = data.expenses || [];
   memoryCache.customers = data.customers || [];
   memoryCache.invoices = data.invoices || [];
+  memoryCache.delivery_notes = data.delivery_notes || [];
   memoryCache.suppliers = data.suppliers || [];
   memoryCache.commissions = data.commissions || [];
 
@@ -127,6 +135,7 @@ async function initDatabase() {
     memoryCache.expenses = liveData.expenses || [];
     memoryCache.customers = liveData.customers || [];
     memoryCache.invoices = liveData.invoices || [];
+    memoryCache.delivery_notes = liveData.delivery_notes || [];
     memoryCache.commissions = liveData.commissions || [];
     memoryCache.suppliers = liveData.suppliers || [];
 
