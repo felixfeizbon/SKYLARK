@@ -1475,64 +1475,7 @@ const itemRows = items.map((item, idx) => {
 }
 
 // ==================== PRINTABLE INVOICES ====================
-function createInvoiceFromCart() {
-  if (cart.length === 0) {
-    alert("Add items to the cart first.");
-    return;
-  }
 
-  const custIdRaw = document.getElementById("checkout-customer")?.value;
-  const customers = posStore.getCustomers();
-  const customer = custIdRaw
-    ? customers.find(c => c.id === Number(custIdRaw))
-    : null;
-
-  const clientName = customer ? customer.name : prompt("Enter Customer / Organization Name for this Invoice:");
-  if (!clientName || !clientName.trim()) return;
-
-  const dueDaysInput = prompt("Payment due in how many days? (Enter 0 for Due on Receipt):", "14");
-  if (dueDaysInput === null) return;
-  const dueDays = Math.max(0, parseInt(dueDaysInput, 10) || 0);
-
-  const createdAt = new Date();
-  const dueDate = new Date(createdAt.getTime() + dueDays * 86400000);
-
-  const totalAmount = cart.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
-  const totalDiscount = cart.reduce((sum, item) => {
-    return sum + (Number(item.discount_per_unit || 0) * Number(item.quantity || 1));
-  }, 0);
-
-  const invoices = posStore.getInvoices();
-  const invoiceId = invoices.length ? Math.max(...invoices.map(i => i.id)) + 1 : 1001;
-
-  const invoiceRecord = {
-    id: invoiceId,
-    customer_id: customer ? customer.id : null,
-    customer_name: clientName.trim(),
-    customer_phone: customer ? customer.phone : "",
-    customer_pin: customer ? (customer.kra_pin || "") : "",
-    customer_address: customer ? (customer.address || "") : "",
-    items: cart.map(item => ({
-      name: item.name,
-      quantity: item.quantity,
-      unit_price: Number(item.net_unit_price ?? item.unit_price ?? 0),
-      discount_per_unit: Number(item.discount_per_unit || 0),
-      subtotal: Number(item.subtotal || 0)
-    })),
-    total_discount: totalDiscount,
-    total_amount: totalAmount,
-    status: "Unpaid",
-    issued_by: currentUser ? currentUser.name : "Admin",
-    created_at: createdAt.toISOString(),
-    due_date: dueDate.toISOString().slice(0, 10)
-  };
-
-  invoices.push(invoiceRecord);
-  posStore.saveInvoices(invoices);
-
-  printInvoice(invoiceRecord);
-  clearCart();
-}
 
 function printInvoice(inv) {
   const printArea = document.getElementById("receipt-print-area");
