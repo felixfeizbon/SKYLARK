@@ -1166,11 +1166,10 @@ function createInvoiceFromCart() {
     return;
   }
 
-  const custIdRaw = document.getElementById("checkout-customer")?.value;
-  const customers = posStore.getCustomers();
-  const customer = custIdRaw
-    ? customers.find(c => c.id === Number(custIdRaw))
-    : null;
+  const custSelect = document.getElementById("checkout-customer");
+  const custIdRaw = custSelect?.value ? Number(custSelect.value) : null;
+  const customers = typeof posStore.getCustomers === "function" ? posStore.getCustomers() : [];
+  const customer = custIdRaw ? customers.find(c => Number(c.id) === custIdRaw) : null;
 
   const clientName = customer
     ? customer.name
@@ -1178,28 +1177,17 @@ function createInvoiceFromCart() {
   if (!clientName || !clientName.trim()) return;
 
   const trimmedName = clientName.trim();
+  const normalizedName = trimmedName.toLowerCase();
   const todayStamp = new Date().toISOString().slice(0, 10);
-  const invoices = posStore.getInvoices();
+  const invoices = typeof posStore.getInvoices === "function" ? posStore.getInvoices() : [];
 
-  // Check if this customer already has an open (Unpaid) running invoice
-  const openInvoices = invoices.filter(inv =>
-    inv.status === "Unpaid" &&
-    ((customer && inv.customer_id === customer.id) ||
-      inv.customer_name.toLowerCase() === trimmedName.toLowerCase())
-  );
-
-  let targetInvoice = null;
-  if (openInvoices.length > 0) {
-    const latestOpen = openInvoices[openInvoices.length - 1];
-    const appendChoice = confirm(
-      `${trimmedName} already has an open invoice (INV-${latestOpen.id}, current balance KES ${Number(latestOpen.total_amount).toFixed(2)}).\n\n` +
-      `Click OK to ADD today's items to INV-${latestOpen.id}.\n` +
-      `Click Cancel to create a separate new invoice.`
-    );
-    if (appendChoice) {
-      targetInvoice = latestOpen;
+  const existingOpenInvoice = invoices.find(inv => {
+    if (String(inv.status || "").toLowerCase() !== "unpaid") return false;
+    if (customer && inv.customer_id !== null && inv.customer_id !== undefined) {
+      if (Number(inv.customer_id) === Number(customer.id)) return true;
     }
-  }
+    return String(inv.customer_name || "").trim().toLowerCase() === normalizedName;
+  });
 
   const newLineItems = cart.map(item => ({
     date: todayStamp,
@@ -1211,7 +1199,15 @@ function createInvoiceFromCart() {
     subtotal: Number(item.subtotal || 0)
   }));
 
+  let targetInvoice = existingOpenInvoice;
+
   if (targetInvoice) {
+    if (!Array.isArray(targetInvoice.items)) {
+      targetInvoice.items = [];
+    }
+    if (customer && !targetInvoice.customer_id) {
+      targetInvoice.customer_id = customer.id;
+    }
     targetInvoice.items.push(...newLineItems);
     targetInvoice.total_discount = targetInvoice.items.reduce(
       (sum, i) => sum + (Number(i.discount_per_unit || 0) * Number(i.quantity || 1)),
@@ -1230,13 +1226,13 @@ function createInvoiceFromCart() {
 
     const createdAt = new Date();
     const dueDate = new Date(createdAt.getTime() + dueDays * 86400000);
-    const invoiceId = invoices.length ? Math.max(...invoices.map(i => i.id)) + 1 : 1001;
+    const invoiceId = invoices.length ? Math.max(...invoices.map(i => Number(i.id) || 0)) + 1 : 1001;
 
     targetInvoice = {
       id: invoiceId,
       customer_id: customer ? customer.id : null,
       customer_name: trimmedName,
-      customer_phone: customer ? customer.phone : "",
+      customer_phone: customer ? (customer.phone || "") : "",
       customer_pin: customer ? (customer.kra_pin || "") : "",
       customer_address: customer ? (customer.address || "") : "",
       items: newLineItems,
@@ -1256,197 +1252,18 @@ function createInvoiceFromCart() {
   posStore.saveInvoices(invoices);
   clearCart();
 
+  if (typeof renderInvoicesTable === "function") {
+    renderInvoicesTable();
+  }
+
   const shouldPrintNow = confirm(
-    `Saved to INV-${targetInvoice.id} (Total: KES ${Number(targetInvoice.total_amount).toFixed(2)}).\n\n` +
-    `Click OK to PRINT the invoice now, or Cancel to keep it open and print later.`
+    `Updated INV-${targetInvoice.id} for ${targetInvoice.customer_name} (New Total: KES ${Number(targetInvoice.total_amount).toFixed(2)}).\n\n` +
+    `Click OK to print the full invoice now, or Cancel to keep it open.`
   );
 
   if (shouldPrintNow) {
     printInvoice(targetInvoice);
   }
-  if (typeof renderInvoicesTable === "function") renderInvoicesTable();
-}
-
-function renderInvoicesTable() {
-  const tbody = document.getElementById("invoice-table-body");
-  if (!tbody) return;
-
-  const filter = document.getElementById("invoice-status-filter")?.value || "Unpaid";
-  const list = [...posStore.getInvoices()]
-    .filter(inv => filter === "All" || inv.status === filter)
-    .reverse();
-
-  if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="padding:12px; color:#64748b; text-align:center;">No invoices found for this filter.</td></tr>`;
-    return;
-  }
-
-  tbody.innerHTML = list.map(inv => `
-    <tr>
-      <td class="mono" style="font-weight:700;">INV-${inv.id}</td>
-      <td style="font-weight:600;">${inv.customer_name}</td>
-      <td>${new Date(inv.created_at).toLocaleDateString()}</td>
-      <td>${inv.due_date || "-"}</td>
-      <td>${inv.items.length} line(s)</td>
-      <td style="font-weight:700;">KES ${Number(inv.total_amount).toFixed(2)}</td>
-      <td>
-        <span style="padding:2px 8px; border-radius:4px; font-size:12px; font-weight:700; background:${inv.status === "Paid" ? "#dcfce7; color:#166534" : "#fef3c7; color:#92400e"};">
-          ${inv.status.toUpperCase()}
-        </span>
-      </td>
-      <td style="white-space:nowrap;">
-        <button type="button" onclick="printInvoiceById(${inv.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; text-decoration:underline; margin-right:8px;">Print</button>
-        ${inv.status === "Unpaid" ? `
-          <button type="button" onclick="markInvoicePaid(${inv.id})" style="background:none; border:none; color:#059669; cursor:pointer; text-decoration:underline; margin-right:8px;">Mark Paid</button>
-        ` : ""}
-        <button type="button" onclick="deleteInvoice(${inv.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; text-decoration:underline;">Delete</button>
-      </td>
-    </tr>
-  `).join("");
-}
-
-function printInvoiceById(id) {
-  const inv = posStore.getInvoices().find(i => i.id === id);
-  if (!inv) return;
-  printInvoice(inv);
-}
-
-function markInvoicePaid(id) {
-  const invoices = posStore.getInvoices();
-  const inv = invoices.find(i => i.id === id);
-  if (!inv || inv.status === "Paid") return;
-
-  const method = prompt(`Payment method for INV-${inv.id} (cash / mpesa / card):`, "mpesa");
-  if (!method) return;
-  const ref = prompt("Transaction Reference / Receipt #:", method.toLowerCase() === "cash" ? "CASH" : "") || "INV-" + inv.id;
-
-  inv.status = "Paid";
-  inv.paid_at = new Date().toISOString();
-  inv.payment_method = method.toLowerCase();
-  inv.transaction_ref = ref.trim();
-  posStore.saveInvoices(invoices);
-
-  // Also record into sales so Reports reflect the collected payment
-  const sales = posStore.getSales();
-  const saleId = sales.length ? Math.max(...sales.map(s => s.id)) + 1 : 1;
-  sales.push({
-    id: saleId,
-    user_id: currentUser ? currentUser.id : 1,
-    cashier_name: currentUser ? currentUser.name : "Admin",
-    total_amount: Number(inv.total_amount || 0),
-    payment_method: inv.payment_method,
-    transaction_ref: `${inv.transaction_ref} (INV-${inv.id})`,
-    created_at: inv.paid_at
-  });
-  posStore.saveSales(sales);
-
-  renderInvoicesTable();
-  if (confirm(`INV-${inv.id} marked as Paid. Print final paid invoice now?`)) {
-    printInvoice(inv);
-  }
-}
-
-function deleteInvoice(id) {
-  if (!currentUser || currentUser.role !== "admin") {
-    alert("Only Admin can delete invoices.");
-    return;
-  }
-  if (!confirm(`Delete INV-${id}?`)) return;
-  posStore.saveInvoices(posStore.getInvoices().filter(i => i.id !== id));
-  renderInvoicesTable();
-}
-
-function printInvoice(inv) {
-  const printArea = document.getElementById("receipt-print-area");
-  if (!printArea) {
-    alert("Print area missing in HTML.");
-    return;
-  }
-
-  const rowsHtml = inv.items.map((item, idx) => `
-    <tr>
-      <td style="padding:8px; border:1px solid #cbd5e1;">${idx + 1}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1; white-space:nowrap;">${item.date || new Date(inv.created_at).toISOString().slice(0, 10)}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1;">${item.name}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${item.quantity}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${Number(item.unit_price).toFixed(2)}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right; font-weight:600;">${Number(item.subtotal).toFixed(2)}</td>
-    </tr>
-  `).join("");
-
-  printArea.innerHTML = `
-    <div style="width:100%; max-width:190mm; margin:0 auto; font-family:Arial, sans-serif; color:#0f172a; padding:12px;">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:16px;">
-        <div>
-          <h1 style="margin:0; font-size:20px;">SKYLARK AFRICA MERCHANT</h1>
-          <div style="font-size:12px; line-height:1.5; margin-top:4px;">
-            P.O. Box 210-20152, OLENGURUONE-KENYA<br/>
-            TEL: 0729635057 / 0110070389<br/>
-            KRA PIN: P057584555G
-          </div>
-        </div>
-        <div style="text-align:right;">
-          <div style="font-size:22px; font-weight:800; letter-spacing:1px;">INVOICE</div>
-          <div style="font-size:13px; margin-top:4px;">
-            <strong>Invoice #:</strong> INV-${inv.id}<br/>
-            <strong>Date Opened:</strong> ${new Date(inv.created_at).toLocaleDateString()}<br/>
-            <strong>Due Date:</strong> ${inv.due_date}<br/>
-            <strong>Status:</strong> ${inv.status.toUpperCase()}
-          </div>
-        </div>
-      </div>
-
-      <div style="margin-bottom:16px; padding:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; font-size:13px;">
-        <strong>BILL TO:</strong><br/>
-        <span style="font-size:15px; font-weight:700;">${inv.customer_name}</span><br/>
-        ${inv.customer_phone ? `Tel: ${inv.customer_phone}<br/>` : ""}
-        ${inv.customer_pin ? `KRA PIN: ${inv.customer_pin}<br/>` : ""}
-        ${inv.customer_address ? `${inv.customer_address}` : ""}
-      </div>
-
-      <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:16px;">
-        <thead>
-          <tr style="background:#f1f5f9;">
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:40px;">#</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:95px;">Date</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left;">Item Description</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:65px;">Qty</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:105px;">Unit Price</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:115px;">Total (KES)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-        </tbody>
-      </table>
-
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:20px;">
-        <div style="font-size:12px; line-height:1.5; max-width:55%;">
-          <strong>PAYMENT INSTRUCTIONS:</strong><br/>
-          LIPA NA M-PESA PAYBILL NO: <strong>862863</strong><br/>
-          ACCOUNT NO: <strong>555657</strong> (Quote INV-${inv.id})<br/>
-          <div style="margin-top:14px;">Prepared by: <strong>${inv.issued_by}</strong></div>
-        </div>
-        <div style="min-width:220px; font-size:14px;">
-          ${Number(inv.total_discount) > 0 ? `
-            <div style="display:flex; justify-content:space-between; padding:4px 0;">
-              <span>Discount:</span>
-              <span>-KES ${Number(inv.total_discount).toFixed(2)}</span>
-            </div>
-          ` : ""}
-          <div style="display:flex; justify-content:space-between; padding:8px 0; border-top:2px solid #0f172a; font-weight:800; font-size:16px;">
-            <span>TOTAL ${inv.status === "Paid" ? "PAID" : "DUE"}:</span>
-            <span>KES ${Number(inv.total_amount).toFixed(2)}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const prevTitle = document.title;
-  document.title = `Skylark_Invoice_${inv.id}`;
-  window.print();
-  document.title = prevTitle;
 }
 // ==================== 80MM THERMAL RECEIPT ====================
 function printReceipt(
