@@ -691,16 +691,19 @@ function saveProduct(event) {
       products[idx] = {
         ...products[idx],
         barcode,
-        name,
-        sku,
-        supplier,
-        cost,
-        buying_price: cost,
-        price,
-        unit_price: price,
-        stock,
-        quantity: stock,
-        updated_at: new Date().toISOString()
+  name,
+  sku,
+  supplier,
+  cost,
+  cost_price: cost,
+  buying_price: cost,
+  price,
+  unit_price: price,
+  selling_price: price,
+  stock,
+  quantity: stock,
+  qty: stock,
+  updated_at: new Date().toISOString()
       };
     }
   } else {
