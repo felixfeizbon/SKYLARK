@@ -551,7 +551,7 @@ else if (tabName === "suppliers") {
 async function loadProducts() {
   allProducts = posStore.getProducts();
   renderProductGrid(allProducts);
-  renderProductTable(allProducts);
+  renderProductsTable(allProducts);
 }
 
 function renderProductGrid(products) {
