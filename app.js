@@ -787,6 +787,27 @@ function setupProductBarcodeJump() {
   });
 }
 
+function populateProductSupplierDropdown(selectedSupplier = "") {
+  const select = document.getElementById("prod-supplier");
+  if (!select) return;
+
+  const suppliers = typeof posStore?.getSuppliers === "function" ? posStore.getSuppliers() : [];
+  const currentVal = selectedSupplier !== undefined && selectedSupplier !== null
+    ? String(selectedSupplier)
+    : String(select.value || "");
+
+  const options = [`<option value="">-- No Supplier --</option>`];
+  suppliers.forEach(s => {
+    const name = String(s.name || "").trim();
+    if (!name) return;
+    const escaped = name.replace(/"/g, "&quot;");
+    options.push(`<option value="${escaped}">${name}</option>`);
+  });
+
+  select.innerHTML = options.join("");
+  select.value = currentVal;
+}
+
 async function saveProduct(e) {
   e.preventDefault();
   if (!currentUser || currentUser.role !== "admin") {
