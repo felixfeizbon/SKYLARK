@@ -533,7 +533,7 @@ else if (tabName === "suppliers") {
     renderSuppliersTable();
   }
 }
-  } else if (tabName === "customers") {
+   else if (tabName === "customers") {
     renderCustomersTable();
     document.getElementById("cust-name")?.focus(); 
 } else if (tabName === "commissions") {
@@ -545,6 +545,7 @@ else if (tabName === "suppliers") {
     document.getElementById("staff-name")?.focus();
   }
 }
+
 
 // ==================== PRODUCT MANAGEMENT ====================
 async function loadProducts() {
