@@ -880,7 +880,6 @@ function editProduct(id) {
 
   const product = allProducts.find(p => p.id === id);
   if (!product) return;
-
   document.getElementById("prod-barcode").value = product.barcode;
   document.getElementById("prod-name").value = product.name;
   document.getElementById("prod-cost").value = product.cost_price;
