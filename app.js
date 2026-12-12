@@ -716,7 +716,7 @@ function saveProduct(event) {
       supplier,
       cost,
       buying_price: cost,
-      price,
+      selling_price: price,
       unit_price: price,
       stock,
       quantity: stock,
