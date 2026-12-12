@@ -878,7 +878,7 @@ function editProduct(id) {
   document.getElementById("prod-name").value = product.name;
   document.getElementById("prod-cost").value = product.cost_price;
   document.getElementById("prod-price").value = product.selling_price;
-  document.getElementById("prod-stock").value = product.stock_quantity;
+  document.getElementById("prod-stock").value = product.stock;
   document.getElementById("prod-price").focus();
 }
 
@@ -902,7 +902,7 @@ function setupProductBarcodeJump() {
         nameInput.value = existing.name;
         document.getElementById("prod-cost").value = existing.cost_price;
         document.getElementById("prod-price").value = existing.selling_price;
-        document.getElementById("prod-stock").value = existing.stock_quantity;
+        document.getElementById("prod-stock").value = existing.stock;
         document.getElementById("prod-stock").focus();
       } else {
         nameInput.focus();
@@ -952,10 +952,10 @@ async function saveProduct(e) {
 	
 
   if (existingIndex !== -1) {
-    list[existingIndex] = { ...list[existingIndex], barcode, name, sku, supplier, cost_price: cost, selling_price: cost, stock_quantity };
+    list[existingIndex] = { ...list[existingIndex], barcode, name, sku, supplier, cost_price: cost, selling_price: cost, stock };
   } else {
     const nextId = list.length ? Math.max(...list.map(x => x.id)) + 1 : 1;
-    list.push({ id: nextId, barcode, name, sku, supplier, cost_price, selling_price, stock_quantity });
+    list.push({ id: nextId, barcode, name, sku, supplier, cost_price, selling_price, stock });
   }
 
   posStore.saveProducts(list);
