@@ -952,7 +952,7 @@ async function saveProduct(e) {
 	
 
   if (existingIndex !== -1) {
-    list[existingIndex] = { ...list[existingIndex], barcode, name, sku, supplier, cost_price, selling_price, stock_quantity };
+    list[existingIndex] = { ...list[existingIndex], barcode, name, sku, supplier, cost_price: cost, selling_price, stock_quantity };
   } else {
     const nextId = list.length ? Math.max(...list.map(x => x.id)) + 1 : 1;
     list.push({ id: nextId, barcode, name, sku, supplier, cost_price, selling_price, stock_quantity });
