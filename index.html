@@ -634,28 +634,39 @@
     <section id="view-products" class="hidden">
       <div class="card" style="margin-bottom:16px;">
         <h2 style="margin:0 0 12px 0; font-size:18px;">Add / Update Product</h2>
-        <form id="product-form" onsubmit="saveProduct(event)" class="form-grid">
-          <input type="text" id="prod-barcode" placeholder="Barcode (e.g. 1003)" required />
-          <input type="text" id="prod-name" placeholder="Product Name" required />
-          <input type="number" step="0.01" id="prod-cost" placeholder="Buying Price" required />
-          <input type="number" step="0.01" id="prod-price" placeholder="Selling Price" required />
-          <input type="number" id="prod-stock" placeholder="Stock Qty" required />
-          <button type="submit" class="btn-primary">Save</button>
-        </form>
-      </div>
+		  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+  <button type="button" onclick="exportProductsCSV()">Export CSV</button>
+  <button type="button" onclick="triggerImportProductsCSV()">Import CSV</button>
+  <input type="file" id="import-products-csv-input" accept=".csv,text/csv" style="display:none;" onchange="importProductsCSV(event)" />
+</div>
+<form id="product-form" onsubmit="saveProduct(event)" class="form-grid">
+  <input type="text" id="prod-barcode" placeholder="Barcode (e.g. 1003)" />
+  <input type="text" id="prod-sku" placeholder="SKU (Optional)" />
+  <input type="text" id="prod-name" placeholder="Product Name" required />
+  <select id="prod-supplier">
+    <option value="">-- No Supplier --</option>
+  </select>
+  <input type="number" step="0.01" id="prod-cost" placeholder="Buying Price" required />
+  <input type="number" step="0.01" id="prod-price" placeholder="Selling Price" required />
+  <input type="number" id="prod-stock" placeholder="Stock Qty" required />
+  <button type="submit" class="btn-primary">Save</button>
+</form>
+</div>
 
-      <div class="card" style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Barcode</th>
-              <th>Name</th>
-              <th>Cost</th>
-              <th>Price</th>
-              <th>Stock</th>
-              <th>Action</th>
-            </tr>
-          </thead>
+<div class="card" style="overflow-x:auto;">
+  <table>
+    <thead>
+      <tr>
+        <th>Barcode</th>
+        <th>Name</th>
+        <th>SKU</th>
+        <th>Supplier</th>
+        <th>Cost</th>
+        <th>Price</th>
+        <th>Stock</th>
+        <th>Action</th>
+      </tr>
+    </thead>
           <tbody id="product-table-body"></tbody>
         </table>
       </div>
