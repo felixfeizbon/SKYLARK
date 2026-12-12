@@ -851,6 +851,8 @@ function importProductsCSV(event) {
         price,
         unit_price: price,
         stock,
+  quantity: stock,
+  qty: stock,
         quantity: stock,
         updated_at: new Date().toISOString()
       });
