@@ -67,6 +67,13 @@ if (typeof populateCheckoutCustomers === "function") populateCheckoutCustomers()
     alert("Startup error: " + err.message);
   }
 });
+function getSavedProductsSafe() {
+  if (typeof posStore !== "undefined" && typeof posStore.getProducts === "function") {
+    const list = posStore.getProducts();
+    if (Array.isArray(list)) return list;
+  }
+  return [];
+}
 
 // ==================== PIN AUTH & ROLES ====================
 // ==================== PIN AUTH & ROLES ====================
