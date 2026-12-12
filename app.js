@@ -528,7 +528,7 @@ const adminOnlyTabs = ["products", "reports", "expenses", "commissions", "suppli
   }
 }
 
-if (tabName === "suppliers") {
+else if (tabName === "suppliers") {
   if (typeof renderSuppliersTable === "function") {
     renderSuppliersTable();
   }
