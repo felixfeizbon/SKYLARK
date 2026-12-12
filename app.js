@@ -574,17 +574,22 @@ function renderProductGrid(products) {
   `).join("");
 }
 function getProductCost(p) {
-  return Number(p.cost ?? p.buying_price ?? p.buyingPrice ?? p.cost_price ?? 0);
+  if (!p) return 0;
+  const val = p.cost_price ?? p.cost ?? p.buying_price ?? 0;
+  return Number.isFinite(Number(val)) ? Number(val) : 0;
 }
 
 function getProductPrice(p) {
-  return Number(p.price ?? p.unit_price ?? p.selling_price ?? p.sellingPrice ?? 0);
+  if (!p) return 0;
+  const val = p.selling_price ?? p.price ?? p.unit_price ?? 0;
+  return Number.isFinite(Number(val)) ? Number(val) : 0;
 }
 
 function getProductStock(p) {
-  return Number(p.stock ?? p.quantity ?? p.qty ?? p.stock_qty ?? 0);
+  if (!p) return 0;
+  const val = p.stock_quantity ?? p.stock ?? p.quantity ?? p.qty ?? 0;
+  return Number.isFinite(Number(val)) ? Number(val) : 0;
 }
-
 function renderProductsTable() {
   const tbody = document.getElementById("product-table-body");
   if (!tbody) return;
