@@ -551,23 +551,171 @@ function renderProductGrid(products) {
   `).join("");
 }
 
-function renderProductTable(products) {
+function renderProductsTable() {
   const tbody = document.getElementById("product-table-body");
   if (!tbody) return;
 
-  tbody.innerHTML = products.map(p => `
-    <tr>
-      <td class="mono">${p.barcode}</td>
-      <td style="font-weight:600;">${p.name}</td>
-      <td>${Number(p.cost_price).toFixed(2)}</td>
-      <td>${Number(p.selling_price).toFixed(2)}</td>
-      <td class="${p.stock_quantity <= 5 ? 'text-red' : ''}">${p.stock_quantity}</td>
-      <td style="white-space:nowrap;">
-        <button type="button" onclick="editProduct(${p.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; font-size:13px; text-decoration:underline; margin-right:8px;">Edit</button>
-        <button type="button" onclick="deleteProduct(${p.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; font-size:13px; text-decoration:underline;">Delete</button>
-      </td>
-    </tr>
-  `).join("");
+  populateProductSupplierDropdown();
+
+  const products = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
+  if (!products.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="padding:12px; color:#64748b; text-align:center;">No products found.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = products.map(p => {
+    const barcode = p.barcode || "-";
+    const sku = p.sku ? `<span class="mono">${p.sku}</span>` : "-";
+    const supplier = p.supplier || "-";
+    const cost = Number(p.cost ?? p.buying_price ?? 0).toFixed(2);
+    const price = Number(p.price ?? p.unit_price ?? 0).toFixed(2);
+    const stock = Number(p.stock ?? p.quantity ?? 0);
+
+    return `
+      <tr>
+        <td class="mono">${barcode}</td>
+        <td style="font-weight:600;">${p.name || ""}</td>
+        <td>${sku}</td>
+        <td>${supplier}</td>
+        <td>KES ${cost}</td>
+        <td>KES ${price}</td>
+        <td>${stock}</td>
+        <td>
+          <button type="button" onclick="deleteProduct(${p.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; text-decoration:underline;">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+function escapeCsvCell(val) {
+  const str = String(val ?? "");
+  return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
+
+function exportProductsCSV() {
+  const products = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
+  const headers = ["Barcode", "Name", "SKU", "Supplier", "Cost", "Price", "Stock"];
+  const rows = products.map(p => [
+    escapeCsvCell(p.barcode || ""),
+    escapeCsvCell(p.name || ""),
+    escapeCsvCell(p.sku || ""),
+    escapeCsvCell(p.supplier || ""),
+    escapeCsvCell(Number(p.cost ?? p.buying_price ?? 0)),
+    escapeCsvCell(Number(p.price ?? p.unit_price ?? 0)),
+    escapeCsvCell(Number(p.stock ?? p.quantity ?? 0))
+  ].join(","));
+
+  const csvContent = [headers.join(","), ...rows].join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `skylark_products_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function triggerImportProductsCSV() {
+  if (!currentUser || currentUser.role !== "admin") {
+    alert("Only Admin can import products.");
+    return;
+  }
+  const input = document.getElementById("import-products-csv-input");
+  if (!input) return;
+  input.value = "";
+  input.click();
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function importProductsCSV(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const lines = String(e.target?.result || "")
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+
+    if (lines.length < 2) {
+      alert("CSV file appears empty or missing data rows.");
+      return;
+    }
+
+    const firstRow = parseCSVLine(lines[0]).map(h => h.toLowerCase());
+    const hasHeader = firstRow.includes("barcode") || firstRow.includes("name") || firstRow.includes("sku");
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+
+    const existing = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
+    let nextId = existing.length ? Math.max(...existing.map(p => Number(p.id) || 0)) + 1 : 1;
+    let added = 0;
+
+    dataLines.forEach(line => {
+      const cols = parseCSVLine(line);
+      const barcode = cols[0] || "";
+      const name = cols[1] || "";
+      if (!name) return;
+
+      const sku = cols[2] || "";
+      const supplier = cols[3] || "";
+      const cost = Number(cols[4]) || 0;
+      const price = Number(cols[5]) || 0;
+      const stock = Number(cols[6]) || 0;
+
+      existing.push({
+        id: nextId++,
+        barcode,
+        name,
+        sku,
+        supplier,
+        cost,
+        buying_price: cost,
+        price,
+        unit_price: price,
+        stock,
+        quantity: stock,
+        updated_at: new Date().toISOString()
+      });
+      added++;
+    });
+
+    posStore.saveProducts(existing);
+    renderProductsTable();
+    alert(`Imported ${added} product(s) from CSV.`);
+  };
+
+  reader.readAsText(file);
 }
 
 function editProduct(id) {
@@ -623,20 +771,23 @@ async function saveProduct(e) {
     return;
   }
 
-  const barcode = document.getElementById("prod-barcode").value.trim();
-  const name = document.getElementById("prod-name").value.trim();
-  const cost_price = parseFloat(document.getElementById("prod-cost").value);
-  const selling_price = parseFloat(document.getElementById("prod-price").value);
-  const stock_quantity = parseInt(document.getElementById("prod-stock").value, 10);
+ const barcode = document.getElementById("prod-barcode")?.value.trim() || "";
+  const sku = document.getElementById("prod-sku")?.value.trim() || "";
+  const name = document.getElementById("prod-name")?.value.trim() || "";
+  const supplier = document.getElementById("prod-supplier")?.value.trim() || "";
+  const cost = Number(document.getElementById("prod-cost")?.value || 0);
+  const price = Number(document.getElementById("prod-price")?.value || 0);
+  const stock = Number(document.getElementById("prod-stock")?.value || 0);
 
   const list = posStore.getProducts();
   const existingIndex = list.findIndex(p => String(p.barcode).trim() === barcode);
+	
 
   if (existingIndex !== -1) {
-    list[existingIndex] = { ...list[existingIndex], barcode, name, cost_price, selling_price, stock_quantity };
+    list[existingIndex] = { ...list[existingIndex], barcode, name, sku, supplier, cost_price, selling_price, stock_quantity };
   } else {
     const nextId = list.length ? Math.max(...list.map(x => x.id)) + 1 : 1;
-    list.push({ id: nextId, barcode, name, cost_price, selling_price, stock_quantity });
+    list.push({ id: nextId, barcode, name, sku, supplier, cost_price, selling_price, stock_quantity });
   }
 
   posStore.saveProducts(list);
