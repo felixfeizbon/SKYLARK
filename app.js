@@ -54,6 +54,7 @@ if (window.posStore) {
   }
 	if (typeof renderSuppliersTable === "function") renderSuppliersTable();
 }
+	  
     await loadProducts();
 if (typeof populateCheckoutCustomers === "function") populateCheckoutCustomers();
     renderStaffTable();
@@ -511,6 +512,20 @@ const adminOnlyTabs = ["products", "reports", "expenses", "commissions", "suppli
   document.getElementById("exp-amount")?.focus();
 } else if (tabName === "suppliers" && typeof renderSuppliersTable === "function") {
   renderSuppliersTable();
+  } else if (tabName === "products") {
+  if (typeof populateProductSupplierDropdown === "function") {
+    populateProductSupplierDropdown();
+  }
+  else if (typeof renderProductsTable === "function") {
+    renderProductsTable();
+  }
+}
+
+if (tabName === "suppliers") {
+  if (typeof renderSuppliersTable === "function") {
+    renderSuppliersTable();
+  }
+}
   } else if (tabName === "customers") {
     renderCustomersTable();
     document.getElementById("cust-name")?.focus(); 
