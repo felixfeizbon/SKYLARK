@@ -630,110 +630,114 @@ function renderProductsTable() {
   }).join("");
 }
 
+let editingProductId = null;
+
 function editProduct(id) {
-  if (!currentUser || currentUser.role !== "admin") {
-    alert("Only Admin can edit products.");
-    return;
-  }
+  const products = posStore.getProducts();
+  const prod = products.find(p => String(p.id) === String(id));
+  if (!prod) return;
 
-  const products = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
-  const p = products.find(item => Number(item.id) === Number(id));
-  if (!p) return;
+  editingProductId = prod.id;
 
-  let editIdInput = document.getElementById("prod-edit-id");
-  if (!editIdInput) {
-    editIdInput = document.createElement("input");
-    editIdInput.type = "hidden";
-    editIdInput.id = "prod-edit-id";
-    document.getElementById("product-form")?.appendChild(editIdInput);
-  }
-  editIdInput.value = p.id;
+  const setVal = (ids, val) => {
+    for (const selectorId of ids) {
+      const el = document.getElementById(selectorId);
+      if (el) {
+        el.value = val ?? "";
+        return;
+      }
+    }
+  };
 
-  if (document.getElementById("prod-barcode")) document.getElementById("prod-barcode").value = p.barcode || "";
-  if (document.getElementById("prod-sku")) document.getElementById("prod-sku").value = p.sku || "";
-  if (document.getElementById("prod-name")) document.getElementById("prod-name").value = p.name || "";
-  if (typeof populateProductSupplierDropdown === "function") {
-    populateProductSupplierDropdown(p.supplier || "");
-  } else if (document.getElementById("prod-supplier")) {
-    document.getElementById("prod-supplier").value = p.supplier || "";
-  }
-  if (document.getElementById("prod-cost")) document.getElementById("prod-cost").value = getProductCost(p);
-  if (document.getElementById("prod-price")) document.getElementById("prod-price").value = getProductPrice(p);
-  if (document.getElementById("prod-stock")) document.getElementById("prod-stock").value = getProductStock(p);
-
-  document.getElementById("prod-name")?.focus();
+  setVal(["prod-barcode", "barcode"], prod.barcode || "");
+  setVal(["prod-sku", "sku"], prod.sku || "");
+  setVal(["prod-name", "name"], prod.name || "");
+  setVal(["prod-supplier", "supplier"], prod.supplier || "");
+  setVal(["prod-cost", "cost", "cost-price"], getProductCost(prod));
+  setVal(["prod-price", "price", "selling-price"], getProductPrice(prod));
+  setVal(["prod-stock", "stock", "stock-qty"], getProductStock(prod));
 }
 
 function saveProduct(event) {
-  if (event) event.preventDefault();
-
-  if (!currentUser || currentUser.role !== "admin") {
-    alert("Only Admin can save products.");
-    return;
+  if (event && typeof event.preventDefault === "function") {
+    event.preventDefault();
   }
 
-  const editIdVal = document.getElementById("prod-edit-id")?.value;
-  const editingId = editIdVal ? Number(editIdVal) : null;
+  const getNum = (ids, fallback = 0) => {
+    for (const selectorId of ids) {
+      const el = document.getElementById(selectorId);
+      if (el && el.value !== "") {
+        const n = Number(el.value);
+        if (Number.isFinite(n)) return n;
+      }
+    }
+    return fallback;
+  };
 
-  const barcode = document.getElementById("prod-barcode")?.value.trim() || "";
-  const sku = document.getElementById("prod-sku")?.value.trim() || "";
-  const name = document.getElementById("prod-name")?.value.trim() || "";
-  const supplier = document.getElementById("prod-supplier")?.value.trim() || "";
-  const cost = Number(document.getElementById("prod-cost")?.value || 0);
-  const price = Number(document.getElementById("prod-price")?.value || 0);
-  const stock = Number(document.getElementById("prod-stock")?.value || 0);
+  const getStr = (ids, fallback = "") => {
+    for (const selectorId of ids) {
+      const el = document.getElementById(selectorId);
+      if (el) return String(el.value || "").trim();
+    }
+    return fallback;
+  };
+
+  const barcode = getStr(["prod-barcode", "barcode"]);
+  const name = getStr(["prod-name", "name"]);
+  const sku = getStr(["prod-sku", "sku"]);
+  const supplier = getStr(["prod-supplier", "supplier"]);
+  const cost = getNum(["prod-cost", "cost", "cost-price"], 0);
+  const price = getNum(["prod-price", "price", "selling-price"], 0);
+  const stock = getNum(["prod-stock", "stock", "stock-qty"], 0);
 
   if (!name) {
-    alert("Please enter a product name.");
+    alert("Product name is required.");
     return;
   }
 
-  const products = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
+  const products = [...posStore.getProducts()];
+  const existingIndex = products.findIndex(
+    p =>
+      (editingProductId !== null && String(p.id) === String(editingProductId)) ||
+      (barcode && String(p.barcode) === String(barcode))
+  );
 
-  if (editingId) {
-    const idx = products.findIndex(item => Number(item.id) === editingId);
-    if (idx !== -1) {
-      products[idx] = {
-        ...products[idx],
-        barcode,
-  name,
-  sku,
-  supplier,
-  cost,
-  cost_price: cost,
-  buying_price: cost,
-  price,
-  unit_price: price,
-  selling_price: price,
-  stock,
-  quantity: stock,
-  qty: stock,
-  updated_at: new Date().toISOString()
-      };
-    }
+  const nextId =
+    existingIndex >= 0
+      ? products[existingIndex].id
+      : products.length
+      ? Math.max(...products.map(p => Number(p.id) || 0)) + 1
+      : 1;
+
+  const updatedProduct = {
+    ...(existingIndex >= 0 ? products[existingIndex] : {}),
+    id: nextId,
+    barcode,
+    name,
+    sku,
+    supplier,
+    cost,
+    cost_price: cost,
+    price,
+    selling_price: price,
+    stock,
+    stock_quantity: stock,
+    updated_at: new Date().toISOString()
+  };
+
+  if (existingIndex >= 0) {
+    products[existingIndex] = updatedProduct;
   } else {
-    const nextId = products.length ? Math.max(...products.map(p => Number(p.id) || 0)) + 1 : 1;
-    products.push({
-      id: nextId,
-      barcode,
-      name,
-      sku,
-      supplier,
-      cost,
-      buying_price: cost,
-      selling_price: price,
-      unit_price: price,
-      stock,
-      quantity: stock,
-      updated_at: new Date().toISOString()
-    });
+    products.push(updatedProduct);
   }
 
   posStore.saveProducts(products);
-  document.getElementById("product-form")?.reset();
-  if (document.getElementById("prod-edit-id")) {
-    document.getElementById("prod-edit-id").value = "";
-  }
+  editingProductId = null;
+
+  if (typeof renderProductsTable === "function") renderProductsTable();
+  if (typeof renderNewSaleProducts === "function") renderNewSaleProducts();
+  if (typeof renderPosProducts === "function") renderPosProducts();
+}
   if (typeof populateProductSupplierDropdown === "function") {
     populateProductSupplierDropdown("");
   }
