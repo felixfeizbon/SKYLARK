@@ -1380,7 +1380,7 @@ async function initiateMpesaStk() {
           body: JSON.stringify({ checkoutRequestId: checkoutId })
         });
         const pollData = await pollRes.json();
-
+activeCheckoutRequestId = data.checkoutRequestId;
         if (pollData.resultCode === "0") {
           clearInterval(mpesaPollTimer);
           mpesaPollTimer = null;
