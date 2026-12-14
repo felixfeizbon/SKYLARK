@@ -1374,31 +1374,32 @@ async function initiateMpesaStk() {
       }
 
       try {
-        const pollRes = await fetch("/api/mpesa-status", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ checkoutRequestId: checkoutId })
-        });
-        const pollData = await pollRes.json();
-activeCheckoutRequestId = data.checkoutRequestId;
-        if (pollData.resultCode === "0") {
-          clearInterval(mpesaPollTimer);
-          mpesaPollTimer = null;
-          if (statusEl) {
-            statusEl.style.color = "#166534";
-            statusEl.innerHTML = `<strong>Confirmed!</strong> Enter/verify the M-Pesa SMS receipt code below and click Complete Sale.`;
-          }
-          if (refInput && !refInput.value.trim()) {
-            refInput.focus();
-          }
-        } else if (pollData.resultCode !== "PENDING" && pollData.resultCode !== "undefined") {
-          clearInterval(mpesaPollTimer);
-          mpesaPollTimer = null;
-          if (statusEl) {
-            statusEl.style.color = "#dc2626";
-            statusEl.textContent = `M-Pesa Not Completed: ${pollData.resultDesc}`;
-          }
-        }
+const pollRes = await fetch("/api/mpesa-status", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ checkoutRequestId: checkoutId })
+});
+const pollData = await pollRes.json();
+
+if (!pollRes.ok || !pollData.resultCode || pollData.resultCode === "PENDING") {
+  return; // Still waiting for PIN or callback
+}
+
+if (pollData.resultCode === "0") {
+  clearInterval(mpesaPollTimer);
+  mpesaPollTimer = null;
+  if (statusEl) {
+    statusEl.style.color = "#166534";
+    statusEl.innerHTML = `<strong>Confirmed!</strong> M-Pesa payment received.`;
+  }
+} else {
+  clearInterval(mpesaPollTimer);
+  mpesaPollTimer = null;
+  if (statusEl) {
+    statusEl.style.color = "#dc2626";
+    statusEl.textContent = `M-Pesa Not Completed: ${pollData.resultDesc || "Cancelled or timed out"}`;
+  }
+}
       } catch (_) {
         // Keep polling on transient network blips
       }
