@@ -2659,6 +2659,11 @@ window.onDatabaseSync = function () {
 
 	let activeCheckoutRequestId = null;
 
+	const previousSync = window.onDatabaseSync;
+window.onDatabaseSync = function () {
+  if (typeof previousSync === "function") previousSync();
+  checkFirebaseMpesaConfirmation();
+};
 function checkFirebaseMpesaConfirmation() {
   if (!activeCheckoutRequestId) return;
   const payments = window.memoryCache?.mpesa_payments || {};
