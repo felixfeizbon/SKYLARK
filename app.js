@@ -742,7 +742,6 @@ function saveProduct(event) {
     populateProductSupplierDropdown("");
   }
   renderProductsTable();
-}
 function escapeCsvCell(val) {
   const str = String(val ?? "");
   return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
