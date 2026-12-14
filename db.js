@@ -120,6 +120,7 @@ async function initDatabase() {
   memoryCache.delivery_notes = data.delivery_notes || [];
   memoryCache.suppliers = data.suppliers || [];
   memoryCache.commissions = data.commissions || [];
+  memoryCache.mpesa_payments = data.mpesa_payments || {};
 
   // Save defaults to Firebase if this is the very first run
   if (!data.users) syncKey("users", memoryCache.users);
@@ -138,6 +139,7 @@ async function initDatabase() {
     memoryCache.delivery_notes = liveData.delivery_notes || [];
     memoryCache.commissions = liveData.commissions || [];
     memoryCache.suppliers = liveData.suppliers || [];
+    memoryCache.mpesa_payments = liveData.mpesa_payments || {};
 
     if (typeof window.onDatabaseSync === "function") {
       window.onDatabaseSync();
