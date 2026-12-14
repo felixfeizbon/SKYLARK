@@ -36,13 +36,17 @@ export default async function handler(req, res) {
 
     const consumerKey = process.env.MPESA_CONSUMER_KEY;
     const consumerSecret = process.env.MPESA_CONSUMER_SECRET;
-    const passkey = process.env.MPESA_PASSKEY;
-    const storeNumber = process.env.MPESA_STORE_NUMBER || "570068";
     const isProd = process.env.MPESA_ENV === "production";
+    const businessShortCode = isProd
+      ? (process.env.MPESA_STORE_NUMBER || "570068")
+      : "174379";
+    const effectivePasskey = isProd
+      ? process.env.MPESA_PASSKEY
+      : (process.env.MPESA_PASSKEY || "bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919");
 
     const { token, baseUrl } = await getAccessToken(consumerKey, consumerSecret, isProd);
     const timestamp = getTimestamp();
-    const password = Buffer.from(`${storeNumber}${passkey}${timestamp}`).toString("base64");
+    const password = Buffer.from(`${businessShortCode}${effectivePasskey}${timestamp}`).toString("base64");
 
     const queryRes = await fetch(`${baseUrl}/mpesa/stkpushquery/v1/query`, {
       method: "POST",
@@ -51,7 +55,7 @@ export default async function handler(req, res) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        BusinessShortCode: storeNumber,
+        BusinessShortCode: businessShortCode,
         Password: password,
         Timestamp: timestamp,
         CheckoutRequestID: checkoutRequestId
@@ -59,14 +63,27 @@ export default async function handler(req, res) {
     });
 
     const data = await queryRes.json();
-    // ResultCode "0" = Paid, "1032" = Cancelled by user, "1037" = Timeout, undefined/pending = still processing
+
+    // Safaricom returns errorCode "500.001.1001" while transaction is still being processed
+    if (data.errorCode === "500.001.1001" || data.ResultCode === undefined) {
+      return res.status(200).json({
+        ok: true,
+        resultCode: "PENDING",
+        resultDesc: "Waiting for customer PIN..."
+      });
+    }
+
     return res.status(200).json({
       ok: true,
-      resultCode: data.ResultCode !== undefined ? String(data.ResultCode) : "PENDING",
-      resultDesc: data.ResultDesc || data.errorMessage || "Waiting for customer PIN...",
+      resultCode: String(data.ResultCode),
+      resultDesc: data.ResultDesc || "Completed",
       raw: data
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message || "Status check failed." });
+    return res.status(200).json({
+      ok: false,
+      resultCode: "PENDING",
+      resultDesc: err.message || "Checking status..."
+    });
   }
 }
