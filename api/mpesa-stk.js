@@ -63,35 +63,45 @@ export default async function handler(req, res) {
 
     const consumerKey = process.env.MPESA_CONSUMER_KEY;
     const consumerSecret = process.env.MPESA_CONSUMER_SECRET;
-    const passkey = process.env.MPESA_PASSKEY;
-    const storeNumber = process.env.MPESA_STORE_NUMBER || "570068";
-    const tillNumber = process.env.MPESA_TILL_NUMBER || "937612";
     const isProd = process.env.MPESA_ENV === "production";
 
-    if (!consumerKey || !consumerSecret || !passkey) {
+    const businessShortCode = isProd
+      ? (process.env.MPESA_STORE_NUMBER || "570068")
+      : "174379";
+    const partyB = isProd
+      ? (process.env.MPESA_TILL_NUMBER || "937612")
+      : "174379";
+    const transactionType = isProd
+      ? "CustomerBuyGoodsOnline"
+      : "CustomerPayBillOnline";
+    const effectivePasskey = isProd
+      ? process.env.MPESA_PASSKEY
+      : (process.env.MPESA_PASSKEY || "bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919");
+
+    if (!consumerKey || !consumerSecret || !effectivePasskey) {
       return res.status(500).json({ error: "Missing M-Pesa server environment variables." });
     }
 
     const { token, baseUrl } = await getAccessToken(consumerKey, consumerSecret, isProd);
     const timestamp = getTimestamp();
-    const password = Buffer.from(`${storeNumber}${passkey}${timestamp}`).toString("base64");
+    const password = Buffer.from(`${businessShortCode}${effectivePasskey}${timestamp}`).toString("base64");
 
     const host = req.headers["x-forwarded-host"] || req.headers.host;
     const protocol = req.headers["x-forwarded-proto"] || "https";
     const callbackUrl = process.env.MPESA_CALLBACK_URL || `${protocol}://${host}/api/mpesa-callback`;
 
     const stkPayload = {
-      BusinessShortCode: storeNumber,
+      BusinessShortCode: businessShortCode,
       Password: password,
       Timestamp: timestamp,
-      TransactionType: "CustomerBuyGoodsOnline",
+      TransactionType: transactionType,
       Amount: numericAmount,
       PartyA: partyA,
-      PartyB: tillNumber,
+      PartyB: partyB,
       PhoneNumber: partyA,
       CallBackURL: callbackUrl,
       AccountReference: String(accountRef).slice(0, 12),
-      TransactionDesc: `Till ${tillNumber} Payment`
+      TransactionDesc: isProd ? `Till ${partyB} Payment` : "SkylarkPOS Sandbox Test"
     };
 
     const stkRes = await fetch(`${baseUrl}/mpesa/stkpush/v1/processrequest`, {
