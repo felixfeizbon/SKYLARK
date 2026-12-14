@@ -631,108 +631,86 @@ function renderProductsTable() {
 }
 
 let editingProductId = null;
-
-function editProduct(id) {
-  const products = posStore.getProducts();
-  const prod = products.find(p => String(p.id) === String(id));
-  if (!prod) return;
-
-  editingProductId = prod.id;
-
-  const setVal = (ids, val) => {
-    for (const selectorId of ids) {
-      const el = document.getElementById(selectorId);
-      if (el) {
-        el.value = val ?? "";
-        return;
-      }
-    }
-  };
-
-  setVal(["prod-barcode", "barcode"], prod.barcode || "");
-  setVal(["prod-sku", "sku"], prod.sku || "");
-  setVal(["prod-name", "name"], prod.name || "");
-  setVal(["prod-supplier", "supplier"], prod.supplier || "");
-  setVal(["prod-cost", "cost", "cost-price"], getProductCost(prod));
-  setVal(["prod-price", "price", "selling-price"], getProductPrice(prod));
-  setVal(["prod-stock", "stock", "stock-qty"], getProductStock(prod));
-}
-
 function saveProduct(event) {
   if (event && typeof event.preventDefault === "function") {
     event.preventDefault();
   }
 
-  const getNum = (ids, fallback = 0) => {
-    for (const selectorId of ids) {
-      const el = document.getElementById(selectorId);
-      if (el && el.value !== "") {
-        const n = Number(el.value);
-        if (Number.isFinite(n)) return n;
-      }
+  const getFieldValue = (ids, indexFallback) => {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) return el.value;
     }
-    return fallback;
+    const form = event?.target?.closest("form") || document.getElementById("product-form") || document;
+    const inputs = form.querySelectorAll("input, select");
+    return inputs[indexFallback] ? inputs[indexFallback].value : "";
   };
 
-  const getStr = (ids, fallback = "") => {
-    for (const selectorId of ids) {
-      const el = document.getElementById(selectorId);
-      if (el) return String(el.value || "").trim();
-    }
-    return fallback;
-  };
+  // Adjust indexFallback only if your form has a different order; IDs take priority
+  const barcode = String(getFieldValue(["prod-barcode", "barcode", "product-barcode"], 0) || "").trim();
+  const sku = String(getFieldValue(["prod-sku", "sku", "product-sku"], 1) || "").trim();
+  const name = String(getFieldValue(["prod-name", "name", "product-name"], 2) || "").trim();
+  const supplier = String(getFieldValue(["prod-supplier", "supplier", "product-supplier"], 3) || "").trim();
 
-  const barcode = getStr(["prod-barcode", "barcode"]);
-  const name = getStr(["prod-name", "name"]);
-  const sku = getStr(["prod-sku", "sku"]);
-  const supplier = getStr(["prod-supplier", "supplier"]);
-  const cost = getNum(["prod-cost", "cost", "cost-price"], 0);
-  const price = getNum(["prod-price", "price", "selling-price"], 0);
-  const stock = getNum(["prod-stock", "stock", "stock-qty"], 0);
+  const rawCost = getFieldValue(["prod-cost", "cost", "cost-price", "buying-price"], 4);
+  const rawPrice = getFieldValue(["prod-price", "price", "selling-price", "unit-price"], 5);
+  const rawStock = getFieldValue(["prod-stock", "stock", "stock-qty", "quantity"], 6);
 
   if (!name) {
-    alert("Product name is required.");
+    alert("Please enter a product name.");
     return;
   }
 
+  const cost = rawCost === "" ? 0 : Number(rawCost);
+  const price = rawPrice === "" ? 0 : Number(rawPrice);
+  const stock = rawStock === "" ? 0 : Number(rawStock);
+
+  const safeCost = Number.isFinite(cost) ? cost : 0;
+  const safePrice = Number.isFinite(price) ? price : 0;
+  const safeStock = Number.isFinite(stock) ? stock : 0;
+
   const products = [...posStore.getProducts()];
-  const existingIndex = products.findIndex(
+  const idx = products.findIndex(
     p =>
-      (editingProductId !== null && String(p.id) === String(editingProductId)) ||
-      (barcode && String(p.barcode) === String(barcode))
+      (typeof editingProductId !== "undefined" && editingProductId !== null && String(p.id) === String(editingProductId)) ||
+      (barcode && String(p.barcode) === barcode) ||
+      (name && String(p.name).toLowerCase() === name.toLowerCase())
   );
 
-  const nextId =
-    existingIndex >= 0
-      ? products[existingIndex].id
-      : products.length
-      ? Math.max(...products.map(p => Number(p.id) || 0)) + 1
-      : 1;
+  const existing = idx >= 0 ? products[idx] : null;
+  const nextId = existing
+    ? existing.id
+    : products.length
+    ? Math.max(...products.map(p => Number(p.id) || 0)) + 1
+    : 1;
 
-  const updatedProduct = {
-    ...(existingIndex >= 0 ? products[existingIndex] : {}),
+  const updated = {
+    ...(existing || {}),
     id: nextId,
-    barcode,
+    barcode: barcode || existing?.barcode || "",
+    sku: sku || existing?.sku || "",
     name,
-    sku,
-    supplier,
-    cost,
-    cost_price: cost,
-    price,
-    selling_price: price,
-    stock,
-    stock_quantity: stock,
+    supplier: supplier || existing?.supplier || "",
+    cost: safeCost,
+    cost_price: safeCost,
+    price: safePrice,
+    selling_price: safePrice,
+    stock: safeStock,
+    stock_quantity: safeStock,
+    quantity: safeStock,
     updated_at: new Date().toISOString()
   };
 
-  if (existingIndex >= 0) {
-    products[existingIndex] = updatedProduct;
+  if (idx >= 0) {
+    products[idx] = updated;
   } else {
-    products.push(updatedProduct);
+    products.push(updated);
   }
 
   posStore.saveProducts(products);
-  editingProductId = null;
+  if (typeof editingProductId !== "undefined") {
+    editingProductId = null;
+  }
 
   if (typeof renderProductsTable === "function") renderProductsTable();
   if (typeof renderNewSaleProducts === "function") renderNewSaleProducts();
@@ -741,7 +719,6 @@ function saveProduct(event) {
   if (typeof populateProductSupplierDropdown === "function") {
     populateProductSupplierDropdown("");
   }
-  renderProductsTable();
 function escapeCsvCell(val) {
   const str = String(val ?? "");
   return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
