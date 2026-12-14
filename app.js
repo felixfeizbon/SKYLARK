@@ -1280,12 +1280,141 @@ function renderCart() {
   calculateChange();
 }
 
+let mpesaPollTimer = null;
+
 function togglePaymentFields() {
-  const method = document.getElementById("payment-method").value;
-  document.getElementById("cash-field").classList.toggle("hidden", method !== "cash");
-  document.getElementById("ref-field").classList.toggle("hidden", method === "cash");
+  const method = document.getElementById("payment-method")?.value || "cash";
+  const cashField = document.getElementById("cash-field");
+  const refField = document.getElementById("ref-field");
+  const stkBox = document.getElementById("mpesa-stk-box");
+
+  if (method === "cash") {
+    cashField?.classList.remove("hidden");
+    refField?.classList.add("hidden");
+    stkBox?.classList.add("hidden");
+  } else {
+    cashField?.classList.add("hidden");
+    refField?.classList.remove("hidden");
+    if (method === "mpesa") {
+      stkBox?.classList.remove("hidden");
+    } else {
+      stkBox?.classList.add("hidden");
+    }
+  }
 }
 
+function getCurrentCartTotal() {
+  const totalText = document.getElementById("cart-total")?.textContent || "0";
+  const numeric = Number(totalText.replace(/[^\d.]/g, ""));
+  return Number.isFinite(numeric) ? numeric : 0;
+}
+
+async function initiateMpesaStk() {
+  const phoneInput = document.getElementById("mpesa-phone");
+  const statusEl = document.getElementById("mpesa-stk-status");
+  const btn = document.getElementById("btn-send-stk");
+  const refInput = document.getElementById("transaction-ref");
+
+  const phone = phoneInput?.value.trim() || "";
+  const amount = getCurrentCartTotal();
+
+  if (amount <= 0) {
+    alert("Add items to the cart before sending an M-Pesa prompt.");
+    return;
+  }
+  if (!phone) {
+    alert("Enter the customer's M-Pesa phone number.");
+    phoneInput?.focus();
+    return;
+  }
+
+  if (mpesaPollTimer) {
+    clearInterval(mpesaPollTimer);
+    mpesaPollTimer = null;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Sending...";
+  }
+  if (statusEl) {
+    statusEl.style.color = "#15803d";
+    statusEl.textContent = "Sending STK prompt to customer's phone...";
+  }
+
+  try {
+    const res = await fetch("/api/mpesa-stk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, amount, accountRef: "SKYLARK" })
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || "Failed to send M-Pesa prompt.");
+    }
+
+    if (statusEl) {
+      statusEl.textContent = "Prompt sent! Waiting for customer to enter M-Pesa PIN...";
+    }
+
+    const checkoutId = data.checkoutRequestId;
+    let attempts = 0;
+
+    mpesaPollTimer = setInterval(async () => {
+      attempts++;
+      if (attempts > 18) { // ~90 seconds timeout
+        clearInterval(mpesaPollTimer);
+        mpesaPollTimer = null;
+        if (statusEl) {
+          statusEl.style.color = "#b45309";
+          statusEl.textContent = "Timed out waiting for PIN. If customer paid, type the M-Pesa code below.";
+        }
+        return;
+      }
+
+      try {
+        const pollRes = await fetch("/api/mpesa-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ checkoutRequestId: checkoutId })
+        });
+        const pollData = await pollRes.json();
+
+        if (pollData.resultCode === "0") {
+          clearInterval(mpesaPollTimer);
+          mpesaPollTimer = null;
+          if (statusEl) {
+            statusEl.style.color = "#166534";
+            statusEl.innerHTML = `<strong>Confirmed!</strong> Enter/verify the M-Pesa SMS receipt code below and click Complete Sale.`;
+          }
+          if (refInput && !refInput.value.trim()) {
+            refInput.focus();
+          }
+        } else if (pollData.resultCode !== "PENDING" && pollData.resultCode !== "undefined") {
+          clearInterval(mpesaPollTimer);
+          mpesaPollTimer = null;
+          if (statusEl) {
+            statusEl.style.color = "#dc2626";
+            statusEl.textContent = `M-Pesa Not Completed: ${pollData.resultDesc}`;
+          }
+        }
+      } catch (_) {
+        // Keep polling on transient network blips
+      }
+    }, 5000);
+  } catch (err) {
+    if (statusEl) {
+      statusEl.style.color = "#dc2626";
+      statusEl.textContent = err.message;
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Send Prompt";
+    }
+  }
+}
 function calculateChange() {
   const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
   const tendered = parseFloat(document.getElementById("cash-tendered").value) || 0;
