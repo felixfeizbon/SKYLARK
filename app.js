@@ -2656,4 +2656,41 @@ window.onDatabaseSync = function () {
   if (typeof renderExpenses === "function") renderExpenses();
   if (typeof renderCommissions === "function") renderCommissions();
   if (typeof renderStaffTable === "function") renderStaffTable();
+
+	let activeCheckoutRequestId = null;
+
+function checkFirebaseMpesaConfirmation() {
+  if (!activeCheckoutRequestId) return;
+  const payments = window.memoryCache?.mpesa_payments || {};
+  const payment = payments[activeCheckoutRequestId];
+  if (!payment) return;
+
+  const statusEl = document.getElementById("mpesa-stk-status");
+  const refInput = document.getElementById("transaction-ref");
+
+  if (payment.resultCode === 0) {
+    if (mpesaPollTimer) {
+      clearInterval(mpesaPollTimer);
+      mpesaPollTimer = null;
+    }
+    if (payment.mpesaReceiptNumber && refInput) {
+      refInput.value = payment.mpesaReceiptNumber;
+    }
+    if (statusEl) {
+      statusEl.style.color = "#166534";
+      statusEl.innerHTML = `<strong>Paid!</strong> Receipt: <strong>${payment.mpesaReceiptNumber || "Confirmed"}</strong> (KES ${payment.amount ?? ""})`;
+    }
+    activeCheckoutRequestId = null;
+  } else if (payment.resultCode !== undefined) {
+    if (mpesaPollTimer) {
+      clearInterval(mpesaPollTimer);
+      mpesaPollTimer = null;
+    }
+    if (statusEl) {
+      statusEl.style.color = "#dc2626";
+      statusEl.textContent = `Not completed: ${payment.resultDesc || "Cancelled / Failed"}`;
+    }
+    activeCheckoutRequestId = null;
+  }
+}
 };
