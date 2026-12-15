@@ -650,7 +650,7 @@
   <button type="button" onclick="triggerImportProductsCSV()">Import CSV</button>
   <input type="file" id="import-products-csv-input" accept=".csv,text/csv" style="display:none;" onchange="importProductsCSV(event)" />
 </div>
-<form id="product-form" onsubmit="saveProduct(event)" class="form-grid">
+<form id="product-form" onsubmit="saveProducts(event)" class="form-grid">
   <input type="text" id="prod-barcode" placeholder="Barcode (e.g. 1003)" />
   <input type="text" id="prod-sku" placeholder="SKU (Optional)" />
   <input type="text" id="prod-name" placeholder="Product Name" required />
