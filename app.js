@@ -631,7 +631,7 @@ function renderProductsTable() {
 }
 
 let editingProductId = null;
-function saveProduct(event) {
+function saveProducts(event) {
   if (event && typeof event.preventDefault === "function") {
     event.preventDefault();
   }
@@ -918,7 +918,7 @@ function populateProductSupplierDropdown(selectedSupplier = "") {
   select.value = currentVal;
 }
 
-async function saveProduct(e) {
+async function saveProducts(e) {
   e.preventDefault();
   if (!currentUser || currentUser.role !== "admin") {
     alert("Only Admin can add or update products.");
