@@ -1368,10 +1368,27 @@ if (!pollRes.ok || !pollData.resultCode || pollData.resultCode === "PENDING") {
 if (pollData.resultCode === "0") {
   clearInterval(mpesaPollTimer);
   mpesaPollTimer = null;
+
+  const fbPayment =
+    typeof memoryCache !== "undefined" && activeCheckoutRequestId
+      ? memoryCache.mpesa_payments?.[activeCheckoutRequestId]
+      : null;
+
+  const receiptCode =
+    fbPayment?.mpesaReceiptNumber ||
+    `STK-${activeCheckoutRequestId ? activeCheckoutRequestId.slice(-8) : "PAID"}`;
+
+  if (refInput) {
+    refInput.value = receiptCode;
+  }
   if (statusEl) {
     statusEl.style.color = "#166534";
-    statusEl.innerHTML = `<strong>Confirmed!</strong> M-Pesa payment received.`;
+    statusEl.innerHTML = `<strong>Confirmed!</strong> Ref: <strong>${receiptCode}</strong>. Completing sale...`;
   }
+
+  autoCompleteMpesaSale(true); // Set to false if you prefer clicking Complete Sale manually
+  activeCheckoutRequestId = null;
+}
 } else {
   clearInterval(mpesaPollTimer);
   mpesaPollTimer = null;
