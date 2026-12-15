@@ -920,37 +920,70 @@ function populateProductSupplierDropdown(selectedSupplier = "") {
 }
 
 async function saveProducts(e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === "function") {
+    e.preventDefault();
+  }
   if (!currentUser || currentUser.role !== "admin") {
     alert("Only Admin can add or update products.");
     return;
   }
 
- const barcode = document.getElementById("prod-barcode")?.value.trim() || "";
+  const barcode = document.getElementById("prod-barcode")?.value.trim() || "";
   const sku = document.getElementById("prod-sku")?.value.trim() || "";
   const name = document.getElementById("prod-name")?.value.trim() || "";
   const supplier = document.getElementById("prod-supplier")?.value.trim() || "";
-  const cost = Number(document.getElementById("prod-cost")?.value || 0);
-  const price = Number(document.getElementById("prod-price")?.value || 0);
-  const stock = Number(document.getElementById("prod-stock")?.value || 0);
+  const cost = Number(document.getElementById("prod-cost")?.value ?? 0);
+  const price = Number(document.getElementById("prod-price")?.value ?? 0);
+  const stock = Number(document.getElementById("prod-stock")?.value ?? 0);
 
-  const list = posStore.getProducts();
-  const existingIndex = list.findIndex(p => String(p.barcode).trim() === barcode);
-	
+  if (!name) {
+    alert("Please enter a product name.");
+    return;
+  }
+
+  const safeCost = Number.isFinite(cost) ? cost : 0;
+  const safePrice = Number.isFinite(price) ? price : 0;
+  const safeStock = Number.isFinite(stock) ? stock : 0;
+
+  const list = [...posStore.getProducts()];
+  const existingIndex = list.findIndex(p => String(p.barcode || "").trim() === barcode && barcode !== "");
 
   if (existingIndex !== -1) {
-    list[existingIndex] = { ...list[existingIndex], barcode, name, sku, supplier, cost_price: cost, selling_price: cost, stock };
+    list[existingIndex] = {
+      ...list[existingIndex],
+      barcode,
+      name,
+      sku,
+      supplier,
+      cost: safeCost,
+      cost_price: safeCost,
+      price: safePrice,
+      selling_price: safePrice,
+      stock: safeStock,
+      stock_quantity: safeStock
+    };
   } else {
-    const nextId = list.length ? Math.max(...list.map(x => x.id)) + 1 : 1;
-    list.push({ id: nextId, barcode, name, sku, supplier, cost_price, selling_price, stock });
+    const nextId = list.length ? Math.max(...list.map(x => Number(x.id) || 0)) + 1 : 1;
+    list.push({
+      id: nextId,
+      barcode,
+      name,
+      sku,
+      supplier,
+      cost: safeCost,
+      cost_price: safeCost,
+      price: safePrice,
+      selling_price: safePrice,
+      stock: safeStock,
+      stock_quantity: safeStock
+    });
   }
 
   posStore.saveProducts(list);
-  document.getElementById("product-form").reset();
+  document.getElementById("product-form")?.reset();
   await loadProducts();
-  document.getElementById("prod-barcode").focus();
+  document.getElementById("prod-barcode")?.focus();
 }
-
 async function deleteProduct(id) {
   if (!currentUser || currentUser.role !== "admin") {
     alert("Only Admin can delete products.");
