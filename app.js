@@ -1380,6 +1380,23 @@ if (pollData.resultCode === "0") {
     statusEl.textContent = `M-Pesa Not Completed: ${pollData.resultDesc || "Cancelled or timed out"}`;
   }
 }
+function autoCompleteMpesaSale(autoMoveToReceipt = true) {
+  const refInput = document.getElementById("transaction-ref");
+  if (refInput && !refInput.value.trim()) {
+    refInput.value = `STK-${activeCheckoutRequestId ? activeCheckoutRequestId.slice(-8) : "PAID"}`;
+  }
+
+  if (!autoMoveToReceipt) return;
+
+  setTimeout(() => {
+    if (typeof completeSale === "function") {
+      completeSale();
+      return;
+    }
+    const completeBtn = document.querySelector('button[onclick*="completeSale"]');
+    if (completeBtn) completeBtn.click();
+  }, 600);
+}
       } catch (_) {
         // Keep polling on transient network blips
       }
