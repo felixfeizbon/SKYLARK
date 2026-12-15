@@ -558,21 +558,30 @@ function renderProductGrid(products) {
   const grid = document.getElementById("pos-product-grid");
   if (!grid) return;
 
-  grid.innerHTML = products.map(p => `
-    <button type="button" onclick="addToCart(${p.id})" class="prod-card">
-      <div>
-        <span class="mono" style="font-size:12px; color:#64748b;">${p.barcode}</span>
-        <div style="font-weight:600; font-size:14px; color:#1e293b; margin-top:2px;">${p.name}</div>
-      </div>
-      <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:6px;">
-        <span class="text-blue" style="font-size:14px;">KES ${Number(p.selling_price).toFixed(2)}</span>
-        <span class="${p.stock_quantity <= 5 ? 'text-red' : ''}" style="font-size:12px; color:${p.stock_quantity <= 5 ? '#dc2626' : '#64748b'};">
-          Stock: ${p.stock_quantity}
-        </span>
-      </div>
-    </button>
-  `).join("");
+  const list = Array.isArray(products) ? products : posStore.getProducts();
+
+  grid.innerHTML = list.map(p => {
+    const price = getProductPrice(p);
+    const stock = getProductStock(p);
+    const lowStock = stock <= 5;
+
+    return `
+      <button type="button" onclick="addToCart(${p.id})" class="prod-card">
+        <div>
+          <span class="mono" style="font-size:12px; color:#64748b;">${p.barcode || ""}</span>
+          <div style="font-weight:600; font-size:14px; color:#1e293b; margin-top:2px;">${p.name || ""}</div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:6px;">
+          <span class="text-blue" style="font-size:14px;">KES ${price.toFixed(2)}</span>
+          <span class="${lowStock ? 'text-red' : ''}" style="font-size:12px; color:${lowStock ? '#dc2626' : '#64748b'};">
+            Stock: ${stock}
+          </span>
+        </div>
+      </button>
+    `;
+  }).join("");
 }
+
 function getProductCost(p) {
   if (!p) return 0;
   const val = p.cost_price ?? p.cost ?? p.buying_price ?? 0;
@@ -590,15 +599,15 @@ function getProductStock(p) {
   const val = p.stock_quantity ?? p.stock ?? p.quantity ?? p.qty ?? 0;
   return Number.isFinite(Number(val)) ? Number(val) : 0;
 }
-function renderProductsTable() {
+
+function renderProductsTable(productsArg) {
   const tbody = document.getElementById("product-table-body");
   if (!tbody) return;
 
-  if (typeof populateProductSupplierDropdown === "function") {
-    populateProductSupplierDropdown();
-  }
+  const products = Array.isArray(productsArg)
+    ? productsArg
+    : (typeof posStore?.getProducts === "function" ? posStore.getProducts() : []);
 
-  const products = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
   if (!products.length) {
     tbody.innerHTML = `<tr><td colspan="8" style="padding:12px; color:#64748b; text-align:center;">No products found.</td></tr>`;
     return;
@@ -631,53 +640,48 @@ function renderProductsTable() {
 }
 
 let editingProductId = null;
+
 function saveProducts(event) {
   if (event && typeof event.preventDefault === "function") {
     event.preventDefault();
   }
 
-  const getFieldValue = (ids, indexFallback) => {
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el) return el.value;
-    }
-    const form = event?.target?.closest("form") || document.getElementById("product-form") || document;
-    const inputs = form.querySelectorAll("input, select");
-    return inputs[indexFallback] ? inputs[indexFallback].value : "";
-  };
+  const barcode = String(document.getElementById("prod-barcode")?.value || "").trim();
+  const sku = String(document.getElementById("prod-sku")?.value || "").trim();
+  const name = String(document.getElementById("prod-name")?.value || "").trim();
+  const supplier = String(document.getElementById("prod-supplier")?.value || "").trim();
 
-  // Adjust indexFallback only if your form has a different order; IDs take priority
-  const barcode = String(getFieldValue(["prod-barcode", "barcode", "product-barcode"], 0) || "").trim();
-  const sku = String(getFieldValue(["prod-sku", "sku", "product-sku"], 1) || "").trim();
-  const name = String(getFieldValue(["prod-name", "name", "product-name"], 2) || "").trim();
-  const supplier = String(getFieldValue(["prod-supplier", "supplier", "product-supplier"], 3) || "").trim();
-
-  const rawCost = getFieldValue(["prod-cost", "cost", "cost-price", "buying-price"], 4);
-  const rawPrice = getFieldValue(["prod-price", "price", "selling-price", "unit-price"], 5);
-  const rawStock = getFieldValue(["prod-stock", "stock", "stock-qty", "quantity"], 6);
+  const rawCost = document.getElementById("prod-cost")?.value ?? "";
+  const rawPrice = document.getElementById("prod-price")?.value ?? "";
+  const rawStock = document.getElementById("prod-stock")?.value ?? "";
 
   if (!name) {
     alert("Please enter a product name.");
     return;
   }
 
-  const cost = rawCost === "" ? 0 : Number(rawCost);
-  const price = rawPrice === "" ? 0 : Number(rawPrice);
-  const stock = rawStock === "" ? 0 : Number(rawStock);
-
-  const safeCost = Number.isFinite(cost) ? cost : 0;
-  const safePrice = Number.isFinite(price) ? price : 0;
-  const safeStock = Number.isFinite(stock) ? stock : 0;
-
   const products = [...posStore.getProducts()];
   const idx = products.findIndex(
     p =>
-      (typeof editingProductId !== "undefined" && editingProductId !== null && String(p.id) === String(editingProductId)) ||
-      (barcode && String(p.barcode) === barcode) ||
-      (name && String(p.name).toLowerCase() === name.toLowerCase())
+      (editingProductId !== null && String(p.id) === String(editingProductId)) ||
+      (barcode && String(p.barcode || "").trim() === barcode)
   );
 
   const existing = idx >= 0 ? products[idx] : null;
+  const prevCost = existing ? getProductCost(existing) : 0;
+  const prevPrice = existing ? getProductPrice(existing) : 0;
+  const prevStock = existing ? getProductStock(existing) : 0;
+
+  const parseNum = (raw, fallback) => {
+    if (String(raw).trim() === "") return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
+  const safeCost = parseNum(rawCost, prevCost);
+  const safePrice = parseNum(rawPrice, prevPrice);
+  const safeStock = parseNum(rawStock, prevStock);
+
   const nextId = existing
     ? existing.id
     : products.length
@@ -708,17 +712,14 @@ function saveProducts(event) {
   }
 
   posStore.saveProducts(products);
-  if (typeof editingProductId !== "undefined") {
-    editingProductId = null;
-  }
+  editingProductId = null;
 
-  if (typeof renderProductsTable === "function") renderProductsTable();
+  renderProductsTable(products);
+  renderProductGrid(products);
   if (typeof renderNewSaleProducts === "function") renderNewSaleProducts();
   if (typeof renderPosProducts === "function") renderPosProducts();
 }
-  if (typeof populateProductSupplierDropdown === "function") {
-    populateProductSupplierDropdown("");
-  }
+
 function escapeCsvCell(val) {
   const str = String(val ?? "");
   return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
