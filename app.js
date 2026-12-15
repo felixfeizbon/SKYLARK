@@ -1433,6 +1433,29 @@ async function initiateMpesaStk() {
     }
   }
 }
+function resetMpesaCheckoutFields() {
+  if (mpesaPollTimer) {
+    clearInterval(mpesaPollTimer);
+    mpesaPollTimer = null;
+  }
+  activeCheckoutRequestId = null;
+
+  const phoneInput = document.getElementById("mpesa-phone");
+  const statusEl = document.getElementById("mpesa-stk-status");
+  const refInput = document.getElementById("transaction-ref");
+  const btn = document.getElementById("btn-send-stk");
+
+  if (phoneInput) phoneInput.value = "";
+  if (refInput) refInput.value = "";
+  if (statusEl) {
+    statusEl.textContent = "";
+    statusEl.style.color = "#15803d";
+  }
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "Send Prompt";
+  }
+}
 function calculateChange() {
   const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
   const tendered = parseFloat(document.getElementById("cash-tendered").value) || 0;
