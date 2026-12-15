@@ -1288,8 +1288,6 @@ function getCurrentCartTotal() {
   const numeric = Number(totalText.replace(/[^\d.]/g, ""));
   return Number.isFinite(numeric) ? numeric : 0;
 }
-
-let mpesaPollTimer = null;
 let activeCheckoutRequestId = null;
 
 function autoCompleteMpesaSale(autoMoveToReceipt = true) {
