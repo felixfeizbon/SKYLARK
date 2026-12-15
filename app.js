@@ -1926,11 +1926,22 @@ function renderCommissionsTable() {
 
 function deleteCommission(id) {
   const list = typeof posStore.getCommissions === "function" ? posStore.getCommissions() : [];
-  const updated = list.filter((item) => item.id !== id);
+  const target = list.find((item) => String(item.id) === String(id));
+  const detail = target
+    ? ` (${[target.reg_no || target.vehicle || target.regNo, target.insurer || target.insurance_company].filter(Boolean).join(" - ") || `ID ${id}`})`
+    : "";
+
+  if (!confirm(`Are you sure you want to delete this commission record${detail}? This cannot be undone.`)) {
+    return;
+  }
+
+  const updated = list.filter((item) => String(item.id) !== String(id));
   if (typeof posStore.saveCommissions === "function") {
     posStore.saveCommissions(updated);
   }
-  renderCommissionsTable();
+  if (typeof renderCommissionsTable === "function") {
+    renderCommissionsTable();
+  }
 }
 // ==================== CUMULATIVE / RUNNING INVOICES ====================
 function renderInvoicesTable() {
