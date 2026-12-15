@@ -550,6 +550,7 @@ else if (tabName === "suppliers") {
 // ==================== PRODUCT MANAGEMENT ====================
 async function loadProducts() {
   allProducts = posStore.getProducts();
+  populateProductSupplierDropdown();
   renderProductGrid(allProducts);
   renderProductsTable(allProducts);
 }
