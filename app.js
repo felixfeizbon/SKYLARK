@@ -1289,6 +1289,27 @@ function getCurrentCartTotal() {
   return Number.isFinite(numeric) ? numeric : 0;
 }
 
+let mpesaPollTimer = null;
+let activeCheckoutRequestId = null;
+
+function autoCompleteMpesaSale(autoMoveToReceipt = true) {
+  const refInput = document.getElementById("transaction-ref");
+  if (refInput && !refInput.value.trim()) {
+    refInput.value = `STK-${activeCheckoutRequestId ? activeCheckoutRequestId.slice(-8) : "PAID"}`;
+  }
+
+  if (!autoMoveToReceipt) return;
+
+  setTimeout(() => {
+    if (typeof completeSale === "function") {
+      completeSale();
+      return;
+    }
+    const completeBtn = document.querySelector('button[onclick*="completeSale"]');
+    if (completeBtn) completeBtn.click();
+  }, 600);
+}
+
 async function initiateMpesaStk() {
   const phoneInput = document.getElementById("mpesa-phone");
   const statusEl = document.getElementById("mpesa-stk-status");
@@ -1334,6 +1355,8 @@ async function initiateMpesaStk() {
       throw new Error(data.error || "Failed to send M-Pesa prompt.");
     }
 
+    activeCheckoutRequestId = data.checkoutRequestId;
+
     if (statusEl) {
       statusEl.textContent = "Prompt sent! Waiting for customer to enter M-Pesa PIN...";
     }
@@ -1343,7 +1366,7 @@ async function initiateMpesaStk() {
 
     mpesaPollTimer = setInterval(async () => {
       attempts++;
-      if (attempts > 18) { // ~90 seconds timeout
+      if (attempts > 18) {
         clearInterval(mpesaPollTimer);
         mpesaPollTimer = null;
         if (statusEl) {
@@ -1354,66 +1377,48 @@ async function initiateMpesaStk() {
       }
 
       try {
-const pollRes = await fetch("/api/mpesa-status", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ checkoutRequestId: checkoutId })
-});
-const pollData = await pollRes.json();
+        const pollRes = await fetch("/api/mpesa-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ checkoutRequestId: checkoutId })
+        });
+        const pollData = await pollRes.json();
 
-if (!pollRes.ok || !pollData.resultCode || pollData.resultCode === "PENDING") {
-  return; // Still waiting for PIN or callback
-}
+        if (!pollRes.ok || !pollData.resultCode || pollData.resultCode === "PENDING") {
+          return;
+        }
 
-if (pollData.resultCode === "0") {
-  clearInterval(mpesaPollTimer);
-  mpesaPollTimer = null;
+        if (pollData.resultCode === "0") {
+          clearInterval(mpesaPollTimer);
+          mpesaPollTimer = null;
 
-  const fbPayment =
-    typeof memoryCache !== "undefined" && activeCheckoutRequestId
-      ? memoryCache.mpesa_payments?.[activeCheckoutRequestId]
-      : null;
+          const fbPayment =
+            typeof memoryCache !== "undefined" && activeCheckoutRequestId
+              ? memoryCache.mpesa_payments?.[activeCheckoutRequestId]
+              : null;
 
-  const receiptCode =
-    fbPayment?.mpesaReceiptNumber ||
-    `STK-${activeCheckoutRequestId ? activeCheckoutRequestId.slice(-8) : "PAID"}`;
+          const receiptCode =
+            fbPayment?.mpesaReceiptNumber ||
+            `STK-${activeCheckoutRequestId ? activeCheckoutRequestId.slice(-8) : "PAID"}`;
 
-  if (refInput) {
-    refInput.value = receiptCode;
-  }
-  if (statusEl) {
-    statusEl.style.color = "#166534";
-    statusEl.innerHTML = `<strong>Confirmed!</strong> Ref: <strong>${receiptCode}</strong>. Completing sale...`;
-  }
+          if (refInput) {
+            refInput.value = receiptCode;
+          }
+          if (statusEl) {
+            statusEl.style.color = "#166534";
+            statusEl.innerHTML = `<strong>Confirmed!</strong> Ref: <strong>${receiptCode}</strong>. Completing sale...`;
+          }
 
-  autoCompleteMpesaSale(true); // Set to false if you prefer clicking Complete Sale manually
-  activeCheckoutRequestId = null;
-}
-} else {
-  clearInterval(mpesaPollTimer);
-  mpesaPollTimer = null;
-  if (statusEl) {
-    statusEl.style.color = "#dc2626";
-    statusEl.textContent = `M-Pesa Not Completed: ${pollData.resultDesc || "Cancelled or timed out"}`;
-  }
-}
-function autoCompleteMpesaSale(autoMoveToReceipt = true) {
-  const refInput = document.getElementById("transaction-ref");
-  if (refInput && !refInput.value.trim()) {
-    refInput.value = `STK-${activeCheckoutRequestId ? activeCheckoutRequestId.slice(-8) : "PAID"}`;
-  }
-
-  if (!autoMoveToReceipt) return;
-
-  setTimeout(() => {
-    if (typeof completeSale === "function") {
-      completeSale();
-      return;
-    }
-    const completeBtn = document.querySelector('button[onclick*="completeSale"]');
-    if (completeBtn) completeBtn.click();
-  }, 600);
-}
+          autoCompleteMpesaSale(true);
+          activeCheckoutRequestId = null;
+        } else {
+          clearInterval(mpesaPollTimer);
+          mpesaPollTimer = null;
+          if (statusEl) {
+            statusEl.style.color = "#dc2626";
+            statusEl.textContent = `M-Pesa Not Completed: ${pollData.resultDesc || "Cancelled or timed out"}`;
+          }
+        }
       } catch (_) {
         // Keep polling on transient network blips
       }
