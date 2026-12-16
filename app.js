@@ -651,8 +651,6 @@ function getFilteredProducts(productsList) {
     ? productsList
     : (typeof posStore?.getProducts === "function" ? posStore.getProducts() : []);
 
-  populateProductTableFilterDropdown(source);
-
   const query = String(document.getElementById("product-search-input")?.value || "")
     .trim()
     .toLowerCase();
