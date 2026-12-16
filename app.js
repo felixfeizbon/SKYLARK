@@ -551,7 +551,10 @@ else if (tabName === "suppliers") {
 async function loadProducts() {
   allProducts = posStore.getProducts();
   populateProductSupplierDropdown();
-  renderProductGrid(allProducts);
+  if (typeof populateProductTableFilterDropdown === "function") {
+    populateProductTableFilterDropdown(allProducts);
+  }
+	renderProductGrid(allProducts);
   renderProductsTable(allProducts);
 }
 
@@ -647,7 +650,18 @@ function populateProductTableFilterDropdown(productsList) {
 }
 
 function getFilteredProducts(productsList) {
-  const source = Array.isArray(productsList)
+  document.addEventListener("DOMContentLoaded", () => {
+  const products = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
+  if (products.length) {
+    if (typeof populateProductSupplierDropdown === "function") {
+      populateProductSupplierDropdown();
+    }
+    if (typeof populateProductTableFilterDropdown === "function") {
+      populateProductTableFilterDropdown(products);
+    }
+  }
+});
+	const source = Array.isArray(productsList)
     ? productsList
     : (typeof posStore?.getProducts === "function" ? posStore.getProducts() : []);
 
