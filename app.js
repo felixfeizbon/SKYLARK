@@ -698,7 +698,48 @@ function getFilteredProducts(productsList) {
     );
   });
 }
+function filterProductsTable() {
+  const source =
+    typeof posStore?.getProducts === "function"
+      ? posStore.getProducts()
+      : (typeof allProducts !== "undefined" ? allProducts : []);
 
+  const query = String(document.getElementById("product-search-input")?.value || "")
+    .trim()
+    .toLowerCase();
+  const filterVal = String(document.getElementById("product-filter-select")?.value || "all");
+
+  const filtered = (Array.isArray(source) ? source : []).filter(p => {
+    const stock = typeof getProductStock === "function"
+      ? getProductStock(p)
+      : Number(p?.stock_quantity ?? p?.stock ?? 0);
+
+    if (filterVal === "low-stock" && !(stock > 0 && stock <= 5)) return false;
+    if (filterVal === "out-of-stock" && stock !== 0) return false;
+    if (filterVal.startsWith("supplier:")) {
+      const selectedSupplier = filterVal.slice("supplier:".length).toLowerCase();
+      if (String(p?.supplier || "").trim().toLowerCase() !== selectedSupplier) return false;
+    }
+
+    if (!query) return true;
+
+    const barcode = String(p?.barcode || "").toLowerCase();
+    const name = String(p?.name || "").toLowerCase();
+    const sku = String(p?.sku || "").toLowerCase();
+    const supplier = String(p?.supplier || "").toLowerCase();
+
+    return (
+      barcode.includes(query) ||
+      name.includes(query) ||
+      sku.includes(query) ||
+      supplier.includes(query)
+    );
+  });
+
+  if (typeof renderProductsTable === "function") {
+    renderProductsTable(filtered);
+  }
+}
 function clearProductSearch() {
   const input = document.getElementById("product-search-input");
   const select = document.getElementById("product-filter-select");
