@@ -601,18 +601,81 @@ function getProductStock(p) {
   return Number.isFinite(Number(val)) ? Number(val) : 0;
 }
 
+function populateProductTableFilterDropdown(productsList) {
+  const select = document.getElementById("product-filter-select");
+  if (!select) return;
+
+  const previousValue = select.value || "all";
+
+  const source = Array.isArray(productsList)
+    ? productsList
+    : (typeof posStore?.getProducts === "function" ? posStore.getProducts() : []);
+
+  const supplierNames = new Set();
+
+  if (typeof posStore?.getSuppliers === "function") {
+    (posStore.getSuppliers() || []).forEach(s => {
+      const name = typeof s === "string" ? s : (s?.name || s?.supplier_name || s?.company || "");
+      if (String(name).trim()) supplierNames.add(String(name).trim());
+    });
+  }
+
+  source.forEach(p => {
+    const sup = String(p?.supplier || "").trim();
+    if (sup) supplierNames.add(sup);
+  });
+
+  const sortedSuppliers = [...supplierNames].sort((a, b) => a.localeCompare(b));
+
+  select.innerHTML =
+    `<option value="all">All Products</option>` +
+    `<option value="low-stock">Low Stock (≤ 5)</option>` +
+    `<option value="out-of-stock">Out of Stock (0)</option>` +
+    (sortedSuppliers.length
+      ? `<optgroup label="Suppliers">` +
+        sortedSuppliers
+          .map(name => {
+            const safe = name.replace(/"/g, "&quot;");
+            return `<option value="supplier:${safe}">Supplier: ${name}</option>`;
+          })
+          .join("") +
+        `</optgroup>`
+      : "");
+
+  const validOptions = [...select.options].map(opt => opt.value);
+  select.value = validOptions.includes(previousValue) ? previousValue : "all";
+}
+
 function getFilteredProducts(productsList) {
   const source = Array.isArray(productsList)
     ? productsList
     : (typeof posStore?.getProducts === "function" ? posStore.getProducts() : []);
 
+  populateProductTableFilterDropdown(source);
+
   const query = String(document.getElementById("product-search-input")?.value || "")
     .trim()
     .toLowerCase();
-
-  if (!query) return source;
+  const filterVal = String(document.getElementById("product-filter-select")?.value || "all");
 
   return source.filter(p => {
+    const stock = getProductStock(p);
+
+    if (filterVal === "low-stock" && !(stock > 0 && stock <= 5)) {
+      return false;
+    }
+    if (filterVal === "out-of-stock" && stock !== 0) {
+      return false;
+    }
+    if (filterVal.startsWith("supplier:")) {
+      const selectedSupplier = filterVal.slice("supplier:".length).toLowerCase();
+      if (String(p.supplier || "").trim().toLowerCase() !== selectedSupplier) {
+        return false;
+      }
+    }
+
+    if (!query) return true;
+
     const barcode = String(p.barcode || "").toLowerCase();
     const name = String(p.name || "").toLowerCase();
     const sku = String(p.sku || "").toLowerCase();
@@ -627,16 +690,15 @@ function getFilteredProducts(productsList) {
   });
 }
 
-function filterProductsTable() {
-  const all = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
-  renderProductsTable(all);
-}
-
 function clearProductSearch() {
   const input = document.getElementById("product-search-input");
+  const select = document.getElementById("product-filter-select");
   if (input) {
     input.value = "";
     input.focus();
+  }
+  if (select) {
+    select.value = "all";
   }
   filterProductsTable();
 }
