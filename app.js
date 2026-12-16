@@ -551,10 +551,7 @@ else if (tabName === "suppliers") {
 async function loadProducts() {
   allProducts = posStore.getProducts();
   populateProductSupplierDropdown();
-  if (typeof populateProductTableFilterDropdown === "function") {
-    populateProductTableFilterDropdown(allProducts);
-  }
-	renderProductGrid(allProducts);
+renderProductGrid(allProducts);
   renderProductsTable(allProducts);
 }
 
