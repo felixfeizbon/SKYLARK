@@ -601,16 +601,58 @@ function getProductStock(p) {
   return Number.isFinite(Number(val)) ? Number(val) : 0;
 }
 
+function getFilteredProducts(productsList) {
+  const source = Array.isArray(productsList)
+    ? productsList
+    : (typeof posStore?.getProducts === "function" ? posStore.getProducts() : []);
+
+  const query = String(document.getElementById("product-search-input")?.value || "")
+    .trim()
+    .toLowerCase();
+
+  if (!query) return source;
+
+  return source.filter(p => {
+    const barcode = String(p.barcode || "").toLowerCase();
+    const name = String(p.name || "").toLowerCase();
+    const sku = String(p.sku || "").toLowerCase();
+    const supplier = String(p.supplier || "").toLowerCase();
+
+    return (
+      barcode.includes(query) ||
+      name.includes(query) ||
+      sku.includes(query) ||
+      supplier.includes(query)
+    );
+  });
+}
+
+function filterProductsTable() {
+  const all = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
+  renderProductsTable(all);
+}
+
+function clearProductSearch() {
+  const input = document.getElementById("product-search-input");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  filterProductsTable();
+}
+
 function renderProductsTable(productsArg) {
   const tbody = document.getElementById("product-table-body");
   if (!tbody) return;
 
-  const products = Array.isArray(productsArg)
+  const baseList = Array.isArray(productsArg)
     ? productsArg
     : (typeof posStore?.getProducts === "function" ? posStore.getProducts() : []);
 
+  const products = getFilteredProducts(baseList);
+
   if (!products.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="padding:12px; color:#64748b; text-align:center;">No products found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="padding:12px; color:#64748b; text-align:center;">No matching products found.</td></tr>`;
     return;
   }
 
