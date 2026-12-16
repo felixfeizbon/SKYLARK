@@ -663,14 +663,23 @@
   <button type="submit" class="btn-primary">Save</button>
 </form>
 </div>
-<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
+<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
   <input
     type="text"
     id="product-search-input"
     placeholder="Search by barcode, name, SKU, or supplier..."
     oninput="filterProductsTable()"
-    style="flex:1; min-width:240px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px;"
+    style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px;"
   />
+  <select
+    id="product-filter-select"
+    onchange="filterProductsTable()"
+    style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; background:#fff; color:#1e293b; min-width:180px;"
+  >
+    <option value="all">All Products</option>
+    <option value="low-stock">Low Stock (≤ 5)</option>
+    <option value="out-of-stock">Out of Stock (0)</option>
+  </select>
   <button
     type="button"
     onclick="clearProductSearch()"
