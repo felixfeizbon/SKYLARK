@@ -1390,16 +1390,16 @@ function addToCart(productId) {
     recalcCartItem(newItem);
     cart.push(newItem);
   }
-lastAddedProductId = id;
-const addedItem = cart.find(item => String(item.id) === String(id));
-if (addedItem) {
-  notifyItemAdded(
-    addedItem.name,
-    addedItem.qty ?? addedItem.quantity ?? 1,
-    Number(addedItem.price ?? addedItem.selling_price ?? 0)
-  );
-}
-renderCart();
+lastAddedProductId = productId;
+  const addedItem = cart.find(item => String(item.product_id ?? item.id) === String(productId));
+  if (addedItem) {
+    notifyItemAdded(
+      addedItem.name,
+      addedItem.quantity ?? addedItem.qty ?? 1,
+      Number(addedItem.net_unit_price ?? addedItem.unit_price ?? addedItem.price ?? 0)
+    );
+  }
+  renderCart();
 }
 
 function updateQty(productId, delta) {
