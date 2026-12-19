@@ -1307,6 +1307,25 @@ function setupSearchListener() {
 }
 
 // ==================== CART & CHECKOUT ====================
+let lastAddedProductId = null;
+let lastAddedTimer = null;
+const isJustAdded = lastAddedProductId !== null && String(item.id) === String(lastAddedProductId);
+const rowClass = isJustAdded ? "cart-item-row just-added" : "cart-item-row";
+const itemId = item.product_id ?? item.id;
+const isJustAdded = lastAddedProductId !== null && String(itemId) === String(lastAddedProductId);
+const rowClass = isJustAdded ? "cart-row cart-item-row just-added" : "cart-row cart-item-row";
+function notifyItemAdded(productName, qty, unitPrice) {
+  const banner = document.getElementById("last-added-banner");
+  if (!banner) return;
+
+  banner.textContent = `Added: ${productName} (x${qty}) — KES ${(qty * unitPrice).toFixed(2)}`;
+  banner.style.display = "block";
+
+  if (lastAddedTimer) clearTimeout(lastAddedTimer);
+  lastAddedTimer = setTimeout(() => {
+    banner.style.display = "none";
+  }, 2500);
+}
 function recalcCartItem(item) {
   const basePrice = Number(item.unit_price || 0);
   const discPerUnit = Math.max(0, Math.min(basePrice, Number(item.discount_per_unit || 0)));
@@ -1375,8 +1394,16 @@ function addToCart(productId) {
     recalcCartItem(newItem);
     cart.push(newItem);
   }
-
-  renderCart();
+lastAddedProductId = id;
+const addedItem = cart.find(item => String(item.id) === String(id));
+if (addedItem) {
+  notifyItemAdded(
+    addedItem.name,
+    addedItem.qty ?? addedItem.quantity ?? 1,
+    Number(addedItem.price ?? addedItem.selling_price ?? 0)
+  );
+}
+renderCart();
 }
 
 function updateQty(productId, delta) {
@@ -1447,6 +1474,10 @@ function renderCart() {
   const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
   document.getElementById("cart-total").textContent = `KES ${total.toFixed(2)}`;
   calculateChange();
+const highlightedRow = document.querySelector(".cart-item-row.just-added");
+  if (highlightedRow) {
+    highlightedRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 }
 
 let mpesaPollTimer = null;
