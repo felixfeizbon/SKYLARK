@@ -1309,8 +1309,6 @@ function setupSearchListener() {
 // ==================== CART & CHECKOUT ====================
 let lastAddedProductId = null;
 let lastAddedTimer = null;
-const isJustAdded = lastAddedProductId !== null && String(item.id) === String(lastAddedProductId);
-const rowClass = isJustAdded ? "cart-item-row just-added" : "cart-item-row";
 const itemId = item.product_id ?? item.id;
 const isJustAdded = lastAddedProductId !== null && String(itemId) === String(lastAddedProductId);
 const rowClass = isJustAdded ? "cart-row cart-item-row just-added" : "cart-row cart-item-row";
