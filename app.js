@@ -1309,9 +1309,7 @@ function setupSearchListener() {
 // ==================== CART & CHECKOUT ====================
 let lastAddedProductId = null;
 let lastAddedTimer = null;
-const itemId = item.product_id ?? item.id;
-const isJustAdded = lastAddedProductId !== null && String(itemId) === String(lastAddedProductId);
-const rowClass = isJustAdded ? "cart-row cart-item-row just-added" : "cart-row cart-item-row";
+
 function notifyItemAdded(productName, qty, unitPrice) {
   const banner = document.getElementById("last-added-banner");
   if (!banner) return;
@@ -1445,7 +1443,9 @@ function renderCart() {
     const discPerUnit = Number(item.discount_per_unit || 0);
     const netPrice = Number(item.net_unit_price ?? Math.max(0, unitPrice - discPerUnit));
     const lineTotal = Number(item.subtotal ?? netPrice * item.quantity);
-
+const itemId = item.product_id ?? item.id;
+const isJustAdded = lastAddedProductId !== null && String(itemId) === String(lastAddedProductId);
+const rowClass = isJustAdded ? "cart-row cart-item-row just-added" : "cart-row cart-item-row";
     return `
       <div class="cart-row">
         <div style="flex:1; padding-right:6px;">
