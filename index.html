@@ -382,6 +382,68 @@
   #commissions-table tbody tr:hover {
     background: #eff6ff;
   }
+/* Make the Current Sale panel pop visually */
+.cart-highlight-panel {
+  border: 2px solid #2563eb;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.12);
+}
+
+/* Flash animation when an item is added or updated */
+@keyframes cartItemFlash {
+  0% {
+    background-color: #dbeafe;
+    transform: scale(1.015);
+    box-shadow: 0 0 0 2px #3b82f6;
+  }
+  70% {
+    background-color: #eff6ff;
+  }
+  100% {
+    background-color: #ffffff;
+    transform: scale(1);
+    box-shadow: none;
+  }
+}
+
+.cart-item-row.just-added {
+  animation: cartItemFlash 1.4s ease-out;
+  border-left: 4px solid #2563eb;
+  background-color: #eff6ff;
+  border-radius: 6px;
+  padding-left: 8px;
+}
+
+/* Live Total Banner */
+.cart-total-banner {
+  background: #0f172a;
+  color: #ffffff;
+  padding: 12px 14px;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.cart-total-banner .total-amount {
+  font-size: 22px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+/* Tiny toast/strip showing the last added item */
+#last-added-banner {
+  display: none;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  text-align: center;
+}
   </style>
 </head>
 <body>
@@ -512,15 +574,17 @@
         <div id="pos-product-grid" class="product-grid"></div>
       </div>
 
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
-          <h2 style="margin:0; font-size:18px;">Current Sale</h2>
-          <button type="button" onclick="clearCart()" style="background:none; border:none; color:#dc2626; cursor:pointer; font-size:13px;">Clear</button>
-        </div>
+<div class="card cart-highlight-panel">
+  <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:10px;">
+    <h2 style="margin:0; font-size:18px;">Current Sale</h2>
+    <button type="button" onclick="clearCart()" style="background:none; border:none; color:#dc2626; cursor:pointer; font-size:13px;">Clear</button>
+  </div>
 
-        <div id="cart-items" style="max-height:260px; overflow-y:auto;">
-          <p style="color:#94a3b8; text-align:center; padding:20px 0; font-size:14px;">Cart is empty</p>
-        </div>
+  <div id="last-added-banner"></div>
+
+  <div id="cart-items" style="max-height:260px; overflow-y:auto;">
+    <p style="color:#94a3b8; text-align:center; padding:20px 0; font-size:14px;">Cart is empty</p>
+  </div>
 
 
 
