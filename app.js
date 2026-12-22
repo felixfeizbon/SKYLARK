@@ -2364,12 +2364,12 @@ const itemRows = items.map((item, idx) => {
  
 
  receiptDiv.innerHTML = `
-<img src="logo.png" alt="Skylark Logo" style="max-width:42mm; max-height:16mm; width:auto; height:auto; object-fit:contain; display:inline-block;" onerror="this.style.display='none';" />
+<img src="logo.png" alt="Skylark Logo" style="max-width:42mm; max-height:16mm; width:auto; height:auto; margin-top:0; object-fit:contain; display:inline-block;" onerror="this.style.display='none';" />
 </div> 
 <div style="text-align:center; margin-bottom:6px;">
 <div style="width:100%; max-width:74mm; margin:0 auto; font-family:Consolas, monospace; color:#000;">
 <div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px; font-size:10.5px; line-height:1.35;">
-        <strong>SKYLARK AFRICA MERCHANT</strong><br/>
+<div style="font-size:15px; font-weight:800; letter-spacing:0.4px; line-height:1.2; margin-bottom:2px;">SKYLARK AFRICA MERCHANT</div>
         TEL: 0729635057/0110070389<br/>
         P.O. Box 210-20152, OLENGURUONE-KENYA<br/>
         PIN NO: P057584555G<br/>
