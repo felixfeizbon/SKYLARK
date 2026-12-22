@@ -2425,7 +2425,7 @@ const itemRows = items.map((item, idx) => {
           <span style="white-space:nowrap;">${isCash ? `KES ${Number(cashChange).toFixed(2)}` : "-"}</span>
         </div>
         <div style="margin-top:4px;">Paid via: ${String(method).toUpperCase()} (${ref})</div>
-        <div style="margin-top:2px;">Served by: ${servedBy}</div>
+        <div style="margin-top:2px;">You Were Served By: ${servedBy}</div>
         <div style="border-top:1px dashed #000; margin-top:6px; padding-top:4px; text-align:center; font-size:9px;">
           Thank you for your business! Visit us again soon.<br/>
 		  Goods once sold are not returnable.
