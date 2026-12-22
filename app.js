@@ -2364,7 +2364,7 @@ const itemRows = items.map((item, idx) => {
  
 
  receiptDiv.innerHTML = `
-<img src="logo.png" alt="Skylark Logo" style="max-width:42mm; max-height:16mm; width:auto; height:auto; margin-top:0; object-fit:contain; display:inline-block;" onerror="this.style.display='none';" />
+<img src="/logo.png" alt="Skylark Logo" style="max-width:42mm; max-height:16mm; width:auto; height:auto; margin-top:0; object-fit:contain; display:inline-block;" />
 </div> 
 <div style="text-align:center; margin-bottom:6px;">
 <div style="width:100%; max-width:74mm; margin:0 auto; font-family:Consolas, monospace; color:#000;">
