@@ -2393,7 +2393,7 @@ const itemRows = items.map((item, idx) => {
         <thead>
           <tr style="border-bottom:1px dashed #000;">
             <th style="padding:2px 1px; text-align:left; font-weight:bold; background:none; border:none; white-space:nowrap;">S/No</th>
-            <th style="padding:2px 2px; text-align:left; font-weight:bold; background:none; border:none; white-space:nowrap;">Desc</th>
+            <th style="padding:2px 2px; text-align:left; font-weight:bold; background:none; border:none; white-space:nowrap;">Description</th>
             <th style="padding:2px 1px; text-align:right; font-weight:bold; background:none; border:none; white-space:nowrap;">Qty</th>
             <th style="padding:2px 1px; text-align:center; font-weight:bold; background:none; border:none; white-space:nowrap;">VAT%</th>
             <th style="padding:2px 1px; text-align:right; font-weight:bold; background:none; border:none; white-space:nowrap;">Price</th>
