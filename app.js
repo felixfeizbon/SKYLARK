@@ -3003,27 +3003,36 @@ function printDeliveryNote(dn) {
 function getCurrentReportData() {
   const todayPrefix = new Date().toISOString().slice(0, 10);
   const allSales = [...posStore.getSales()].reverse();
-  const todaySales = allSales.filter(s => s.created_at.startsWith(todayPrefix));
+  const todaySales = allSales.filter(s => String(s.created_at || "").startsWith(todayPrefix));
   const todaySaleIds = new Set(todaySales.map(s => s.id));
 
   const allItems = posStore.getSaleItems();
   const todayItems = allItems.filter(i => todaySaleIds.has(i.sale_id));
 
-  const revenue = todaySales.reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
-  const profit = todayItems.reduce(
-    (sum, i) => sum + ((Number(i.unit_price || 0) - Number(i.cost_price || 0)) * Number(i.quantity || 0)),
-    0
-  );
+  const revenue = todaySales.reduce((sum, s) => {
+    const gross = Number(s.total_amount || 0);
+    const refunded = Number(s.refunded_total || 0);
+    return sum + Math.max(0, gross - refunded);
+  }, 0);
+
+  const returnsTotal = todaySales.reduce((sum, s) => sum + Number(s.refunded_total || 0), 0);
+
+  const profit = todayItems.reduce((sum, i) => {
+    const soldQty = Number(i.quantity || 0);
+    const returnedQty = Number(i.returned_qty || 0);
+    const netQty = Math.max(0, soldQty - returnedQty);
+    return sum + ((Number(i.unit_price || 0) - Number(i.cost_price || 0)) * netQty);
+  }, 0);
 
   return {
     dateLabel: todayPrefix,
     revenue,
+    returnsTotal,
     profit,
     count: todaySales.length,
     sales: allSales
   };
 }
-
 function downloadReportExcel() {
   if (!currentUser || currentUser.role !== "admin") {
     alert("Admin access required.");
