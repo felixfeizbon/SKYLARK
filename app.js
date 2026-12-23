@@ -2588,12 +2588,18 @@ function printInvoice(inv) {
   if (!printArea) {
     alert("Print area missing in HTML.");
     return;
-const logoHtml = `
+  }
+
+  const isPaid = String(inv.status || "").toUpperCase() === "PAID";
+  const totalAmount = Number(inv.total_amount || 0);
+  const discountAmount = Number(inv.total_discount || 0);
+  const balanceDue = isPaid ? 0 : Math.max(0, Number((inv.balance_due ?? totalAmount).toFixed(2)));
+
+  const logoHtml = `
     <div style="text-align:center; margin-bottom:8px; padding-bottom:4px;">
       <img src="logo.png" alt="Skylark Africa" style="max-width:55mm; max-height:22mm; width:auto; height:auto; object-fit:contain; display:inline-block;" onerror="this.src='${typeof LOGO_BASE64 !== 'undefined' ? LOGO_BASE64 : ''}'; this.onerror=null;" />
     </div>
   `;
-  }
 
   const rowsHtml = inv.items.map((item, idx) => `
     <tr>
@@ -2605,8 +2611,27 @@ const logoHtml = `
     </tr>
   `).join("");
 
+  const paymentSummaryHtml = isPaid
+    ? `
+      <div style="display:flex; justify-content:space-between; padding:6px 0; color:#059669; font-weight:700;">
+        <span>PAID:</span>
+        <span>KES ${totalAmount.toFixed(2)}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-top:2px solid #0f172a; font-weight:800; font-size:16px;">
+        <span>BALANCE DUE:</span>
+        <span>KES 0.00</span>
+      </div>
+    `
+    : `
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-top:2px solid #0f172a; font-weight:800; font-size:16px;">
+        <span>TOTAL DUE:</span>
+        <span>KES ${balanceDue.toFixed(2)}</span>
+      </div>
+    `;
+
   printArea.innerHTML = `
     <div style="width:100%; max-width:190mm; margin:0 auto; font-family:Arial, sans-serif; color:#0f172a; padding:12px;">
+      ${logoHtml}
       <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:16px;">
         <div>
           <h1 style="margin:0; font-size:20px;">SKYLARK AFRICA MERCHANT</h1>
@@ -2622,7 +2647,7 @@ const logoHtml = `
             <strong>Invoice #:</strong> INV-${inv.id}<br/>
             <strong>Date:</strong> ${new Date(inv.created_at).toLocaleDateString()}<br/>
             <strong>Due Date:</strong> ${inv.due_date}<br/>
-            <strong>Status:</strong> ${inv.status.toUpperCase()}
+            <strong>Status:</strong> ${String(inv.status || "UNPAID").toUpperCase()}
           </div>
         </div>
       </div>
@@ -2658,16 +2683,13 @@ const logoHtml = `
           <div style="margin-top:14px;">Prepared by: <strong>${inv.issued_by}</strong></div>
         </div>
         <div style="min-width:220px; font-size:14px;">
-          ${Number(inv.total_discount) > 0 ? `
+          ${discountAmount > 0 ? `
             <div style="display:flex; justify-content:space-between; padding:4px 0;">
               <span>Discount:</span>
-              <span>-KES ${Number(inv.total_discount).toFixed(2)}</span>
+              <span>-KES ${discountAmount.toFixed(2)}</span>
             </div>
           ` : ""}
-          <div style="display:flex; justify-content:space-between; padding:8px 0; border-top:2px solid #0f172a; font-weight:800; font-size:16px;">
-            <span>TOTAL DUE:</span>
-            <span>KES ${Number(inv.total_amount).toFixed(2)}</span>
-          </div>
+          ${paymentSummaryHtml}
         </div>
       </div>
     </div>
