@@ -3222,30 +3222,104 @@ function importPOSBackup(event) {
 // ==================== DAILY REPORTS ====================
 async function loadReports() {
   const todayPrefix = new Date().toISOString().slice(0, 10);
-  const allSales = [...posStore.getSales()].reverse();
-  const todaySales = allSales.filter(s => s.created_at.startsWith(todayPrefix));
+  const allSales = [...(posStore.getSales() || [])].reverse();
+  const todaySales = allSales.filter(s => String(s.created_at || "").startsWith(todayPrefix));
   const todaySaleIds = new Set(todaySales.map(s => s.id));
 
-  const allItems = posStore.getSaleItems();
+  const allItems = posStore.getSaleItems() || [];
   const todayItems = allItems.filter(i => todaySaleIds.has(i.sale_id));
 
-  const revenue = todaySales.reduce((sum, s) => sum + s.total_amount, 0);
-  const profit = todayItems.reduce((sum, i) => sum + ((i.unit_price - (i.cost_price || 0)) * i.quantity), 0);
+  const products = typeof posStore.getProducts === "function" ? (posStore.getProducts() || []) : [];
+  const productMap = new Map(products.map(p => [String(p.id), p]));
+
+  // Net revenue after refunds/returns
+  const revenue = todaySales.reduce((sum, s) => {
+    const gross = Number(s.total_amount ?? s.total ?? 0);
+    const refunded = Number(s.refunded_total || 0);
+    return sum + Math.max(0, gross - refunded);
+  }, 0);
+
+  const returnsTotal = todaySales.reduce((sum, s) => sum + Number(s.refunded_total || 0), 0);
+
+  // Net profit using remaining (non-returned) quantities
+  const profit = todayItems.reduce((sum, i) => {
+    const soldQty = Number(i.quantity || 0);
+    const returnedQty = Number(i.returned_qty || 0);
+    const netQty = Math.max(0, soldQty - returnedQty);
+    const unitPrice = Number(i.unit_price ?? i.net_unit_price ?? 0);
+    const costPrice = Number(i.cost_price || 0);
+    return sum + ((unitPrice - costPrice) * netQty);
+  }, 0);
 
   document.getElementById("rep-revenue").textContent = `KES ${revenue.toFixed(2)}`;
   document.getElementById("rep-profit").textContent = `KES ${profit.toFixed(2)}`;
   document.getElementById("rep-count").textContent = todaySales.length;
 
-  document.getElementById("sales-history-body").innerHTML = allSales.slice(0, 20).map(s => `
-    <tr>
-      <td class="mono">#${s.id}</td>
-      <td>${new Date(s.created_at).toLocaleTimeString()}</td>
-      <td style="text-transform:uppercase;">${s.payment_method}</td>
-      <td class="mono">${s.transaction_ref}</td>
-      <td style="font-weight:700;">KES ${s.total_amount.toFixed(2)}</td>
-    </tr>
-  `).join("");
+  const returnsEl = document.getElementById("rep-returns");
+  if (returnsEl) {
+    returnsEl.textContent = `KES ${returnsTotal.toFixed(2)}`;
+  }
+
+  document.getElementById("sales-history-body").innerHTML = allSales.slice(0, 20).map(s => {
+    const gross = Number(s.total_amount ?? s.total ?? 0);
+    const refunded = Number(s.refunded_total || 0);
+    const net = Math.max(0, gross - refunded);
+    const status = String(s.status || "").trim();
+    const isReturned = refunded > 0 || /return/i.test(status);
+
+    const badgeHtml = isReturned
+      ? ` <span style="display:inline-block; margin-left:6px; padding:2px 6px; font-size:11px; border-radius:4px; background:#fef3c7; color:#92400e; font-weight:700;">${status || "Returned"}</span>`
+      : "";
+
+    return `
+      <tr>
+        <td class="mono">#${s.id}</td>
+        <td>${new Date(s.created_at).toLocaleTimeString()}</td>
+        <td style="text-transform:uppercase;">${s.payment_method}</td>
+        <td class="mono">${s.transaction_ref}${badgeHtml}</td>
+        <td style="font-weight:700;">
+          KES ${net.toFixed(2)}
+          ${refunded > 0 ? `<div style="font-size:11px; color:#dc2626; font-weight:500;">-${refunded.toFixed(2)} returned</div>` : ""}
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  const returnsBody = document.getElementById("returns-history-body");
+  if (returnsBody) {
+    const saleMap = new Map(allSales.map(s => [String(s.id), s]));
+    const returnedLines = allItems
+      .filter(i => Number(i.returned_qty || 0) > 0)
+      .slice()
+      .reverse()
+      .slice(0, 20);
+
+    returnsBody.innerHTML = returnedLines.length
+      ? returnedLines.map(li => {
+          const s = saleMap.get(String(li.sale_id));
+          const prod = productMap.get(String(li.product_id ?? li.id));
+          const qty = Number(li.returned_qty || 0);
+          const unitPrice = Number(li.unit_price ?? li.net_unit_price ?? 0);
+          const refund = qty * unitPrice;
+          const when = s?.last_return_at ? new Date(s.last_return_at).toLocaleTimeString() : "-";
+          const itemName = li.name || prod?.name || `Product #${li.product_id ?? ""}`;
+          return `
+            <tr>
+              <td class="mono">#${li.sale_id}</td>
+              <td>${itemName}</td>
+              <td>${qty}</td>
+              <td class="text-red">KES ${refund.toFixed(2)}</td>
+              <td>${s?.last_return_by || s?.cashier_name || "Cashier"}</td>
+              <td>${when}</td>
+            </tr>
+          `;
+        }).join("")
+      : `<tr><td colspan="6" style="color:#64748b;">No returns recorded yet.</td></tr>`;
+  }
 }
+
+window.renderReports = loadReports;
+
 // Automatically refreshes the active POS screen whenever Firebase receives an update
 window.onDatabaseSync = function () {
   // 1. Always keep checkout product cards, stock badges, and customer dropdown fresh
@@ -3259,14 +3333,10 @@ window.onDatabaseSync = function () {
   if (typeof renderExpenses === "function") renderExpenses();
   if (typeof renderCommissions === "function") renderCommissions();
   if (typeof renderStaffTable === "function") renderStaffTable();
-
-	let activeCheckoutRequestId = null;
-
-	const previousSync = window.onDatabaseSync;
-window.onDatabaseSync = function () {
-  if (typeof previousSync === "function") previousSync();
-  checkFirebaseMpesaConfirmation();
 };
+
+let activeCheckoutRequestId = null;
+
 function checkFirebaseMpesaConfirmation() {
   if (!activeCheckoutRequestId) return;
   const payments = window.memoryCache?.mpesa_payments || {};
@@ -3277,7 +3347,7 @@ function checkFirebaseMpesaConfirmation() {
   const refInput = document.getElementById("transaction-ref");
 
   if (payment.resultCode === 0) {
-    if (mpesaPollTimer) {
+    if (typeof mpesaPollTimer !== "undefined" && mpesaPollTimer) {
       clearInterval(mpesaPollTimer);
       mpesaPollTimer = null;
     }
@@ -3290,7 +3360,7 @@ function checkFirebaseMpesaConfirmation() {
     }
     activeCheckoutRequestId = null;
   } else if (payment.resultCode !== undefined) {
-    if (mpesaPollTimer) {
+    if (typeof mpesaPollTimer !== "undefined" && mpesaPollTimer) {
       clearInterval(mpesaPollTimer);
       mpesaPollTimer = null;
     }
@@ -3301,4 +3371,9 @@ function checkFirebaseMpesaConfirmation() {
     activeCheckoutRequestId = null;
   }
 }
+
+const previousSyncAfterMpesa = window.onDatabaseSync;
+window.onDatabaseSync = function () {
+  if (typeof previousSyncAfterMpesa === "function") previousSyncAfterMpesa();
+  checkFirebaseMpesaConfirmation();
 };
