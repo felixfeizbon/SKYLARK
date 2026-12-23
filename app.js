@@ -1162,8 +1162,17 @@ function openPurchaseModal() {
   const productSelect = document.getElementById("purchase-product");
   const supplierSelect = document.getElementById("purchase-supplier");
 
-  const productList = Array.isArray(products) ? products : (posStore?.products || []);
-  const supplierList = Array.isArray(suppliers) ? suppliers : (posStore?.suppliers || []);
+const productList =
+  (typeof products !== "undefined" && Array.isArray(products) ? products : null) ||
+  posStore?.products ||
+  window.posStore?.products ||
+  [];
+
+const supplierList =
+  (typeof suppliers !== "undefined" && Array.isArray(suppliers) ? suppliers : null) ||
+  posStore?.suppliers ||
+  window.posStore?.suppliers ||
+  [];
 
   productSelect.innerHTML = productList
     .map(p => `<option value="${p.id}" data-cost="${p.cost_price ?? 0}">${p.name} (Stock: ${p.stock_quantity ?? 0})</option>`)
