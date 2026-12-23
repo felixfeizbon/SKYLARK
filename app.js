@@ -1152,7 +1152,111 @@ async function deleteProduct(id) {
   }
 }
 
+// ==================== PURCHASES ====================
+function openPurchaseModal() {
+  if (typeof isAdmin === "function" && !isAdmin()) {
+    alert("Admin access required to record purchases.");
+    return;
+  }
 
+  const productSelect = document.getElementById("purchase-product");
+  const supplierSelect = document.getElementById("purchase-supplier");
+
+  const productList = Array.isArray(products) ? products : (posStore?.products || []);
+  const supplierList = Array.isArray(suppliers) ? suppliers : (posStore?.suppliers || []);
+
+  productSelect.innerHTML = productList
+    .map(p => `<option value="${p.id}" data-cost="${p.cost_price ?? 0}">${p.name} (Stock: ${p.stock_quantity ?? 0})</option>`)
+    .join("");
+
+  supplierSelect.innerHTML =
+    `<option value="">-- Select Supplier --</option>` +
+    supplierList
+      .map(s => `<option value="${s.id}">${s.name}</option>`)
+      .join("");
+
+  const firstProduct = productList[0];
+  document.getElementById("purchase-unit-cost").value = firstProduct?.cost_price ?? 0;
+  document.getElementById("purchase-qty").value = 1;
+
+  productSelect.onchange = () => {
+    const selected = productSelect.options[productSelect.selectedIndex];
+    document.getElementById("purchase-unit-cost").value = selected?.dataset.cost ?? 0;
+  };
+
+  document.getElementById("purchase-modal").classList.remove("hidden");
+}
+
+function closePurchaseModal() {
+  document.getElementById("purchase-modal").classList.add("hidden");
+}
+
+async function savePurchase() {
+  const productId = document.getElementById("purchase-product").value;
+  const supplierSelect = document.getElementById("purchase-supplier");
+  const supplierId = supplierSelect.value;
+  const supplierName = supplierSelect.selectedOptions[0]?.textContent?.trim() || "";
+  const qty = Number(document.getElementById("purchase-qty").value);
+  const unitCost = Number(document.getElementById("purchase-unit-cost").value);
+  const ref = document.getElementById("purchase-ref").value.trim();
+
+  if (!productId || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitCost) || unitCost < 0) {
+    alert("Select a product and enter a valid quantity and unit cost.");
+    return;
+  }
+
+  const productList = Array.isArray(products) ? products : posStore.products;
+  const product = productList.find(p => String(p.id) === String(productId));
+  if (!product) return;
+
+  const totalCost = Number((qty * unitCost).toFixed(2));
+
+  // 1. Update product Stock, Cost, and Supplier (matches Products table)
+  product.stock_quantity = Number(product.stock_quantity || 0) + qty;
+  product.cost_price = unitCost;
+  if (supplierName && supplierName !== "-- Select Supplier --") {
+    product.supplier = supplierName;
+    product.supplier_id = supplierId || product.supplier_id || null;
+  }
+
+  // 2. Append expense row (matches Expenses table: Category, Note, Amount)
+  const dateOnly = new Date().toISOString().slice(0, 10);
+  const noteParts = [
+    product.name,
+    `x${qty}`,
+    supplierName && supplierName !== "-- Select Supplier --" ? `from ${supplierName}` : "",
+    ref ? `Ref: ${ref}` : ""
+  ].filter(Boolean);
+
+  const expenseRecord = {
+    id: "exp_" + Date.now(),
+    date: dateOnly,
+    category: "Stock Purchase",
+    note: noteParts.join(" - "),
+    amount: totalCost,
+    supplier_id: supplierId || null,
+    product_id: product.id,
+    quantity: qty,
+    unit_cost: unitCost,
+    reference: ref
+  };
+
+  if (Array.isArray(expenses)) {
+    expenses.unshift(expenseRecord);
+  } else if (posStore?.expenses) {
+    posStore.expenses.unshift(expenseRecord);
+  }
+
+  // 3. Persist & refresh both tables
+  if (typeof saveProductToDB === "function") await saveProductToDB(product);
+  if (typeof saveExpenseToDB === "function") await saveExpenseToDB(expenseRecord);
+  if (typeof saveStore === "function") saveStore();
+
+  if (typeof renderProducts === "function") renderProducts();
+  if (typeof renderExpenses === "function") renderExpenses();
+
+  closePurchaseModal();
+}
 // ==================== CUSTOMER RECORDS ====================
 function saveCustomer(e) {
   e.preventDefault();
