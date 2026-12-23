@@ -769,6 +769,38 @@
       </div>
     </section>
 
+	<section id="purchases" class="hidden">
+<button type="button" id="btn-purchases" onclick="openPurchaseModal()" class="btn-primary">
+  + Purchases
+</button>
+
+<div id="purchase-modal" class="modal hidden">
+  <div class="modal-card">
+    <h3>Record Stock Purchase</h3>
+
+    <label for="purchase-product">Product</label>
+    <select id="purchase-product"></select>
+
+    <label for="purchase-supplier">Supplier</label>
+    <select id="purchase-supplier"></select>
+
+    <label for="purchase-qty">Quantity</label>
+    <input type="number" id="purchase-qty" min="1" step="1" value="1" />
+
+    <label for="purchase-unit-cost">Unit Cost (KES)</label>
+    <input type="number" id="purchase-unit-cost" min="0" step="0.01" />
+
+    <label for="purchase-ref">Receipt / Invoice Ref (Optional)</label>
+    <input type="text" id="purchase-ref" placeholder="e.g. INV-1042" />
+
+    <div class="modal-actions">
+      <button type="button" onclick="savePurchase()">Save Purchase</button>
+      <button type="button" onclick="closePurchaseModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+	</section>
+
     <!-- REPORTS VIEW -->
     <section id="view-reports" class="hidden">
       <div class="stats-grid">
@@ -837,7 +869,8 @@
     <form id="expense-form" onsubmit="saveExpense(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
       <input type="hidden" id="expense-id" />
       <select id="exp-category" required>
-        <option value="Rent">Rent</option>
+        <option value="Stock Purchase">Stock Purchase</option>
+		  <option value="Rent">Rent</option>
         <option value="Utilities / Power">Utilities / Power</option>
         <option value="Internet / Airtime">Internet / Airtime</option>
         <option value="Transport / Delivery">Transport / Delivery</option>
