@@ -3335,8 +3335,6 @@ window.onDatabaseSync = function () {
   if (typeof renderStaffTable === "function") renderStaffTable();
 };
 
-let activeCheckoutRequestId = null;
-
 function checkFirebaseMpesaConfirmation() {
   if (!activeCheckoutRequestId) return;
   const payments = window.memoryCache?.mpesa_payments || {};
