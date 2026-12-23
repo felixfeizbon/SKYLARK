@@ -195,6 +195,7 @@ function applyRolePermissions() {
 
   const badge = document.getElementById("role-badge");
   const productsTab = document.getElementById("tab-products");
+	const purchasesTab = document.getElementById("tab-purchases");
   const reportsTab = document.getElementById("tab-reports");
 	const suppliersTab = document.getElementById("tab-suppliers");
   const staffTab = document.getElementById("tab-staff");
@@ -206,6 +207,7 @@ const commissionsTab = document.getElementById("tab-commissions");
   if (currentUser.role === "admin") {
     badge.style.background = "#059669";
     productsTab?.classList.remove("hidden");
+	  purchasesTab?.classList.remove("hidden");
     reportsTab?.classList.remove("hidden");
     staffTab?.classList.remove("hidden");
 	  suppliersTab?.classList.remove("hidden");
@@ -214,6 +216,7 @@ expensesTab?.classList.remove("hidden");
   } else {
     badge.style.background = "#2563eb";
     productsTab?.classList.add("hidden");
+	  purchasesTab?.classList.add("hidden");
     reportsTab?.classList.add("hidden");
     staffTab?.classList.add("hidden");
 	  suppliersTab?.classList.add("hidden");
