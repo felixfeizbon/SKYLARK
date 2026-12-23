@@ -27,6 +27,7 @@ const DEFAULT_PRODUCTS = [
 const memoryCache = {
   users: [],
   products: [],
+  returns: [],
   sales: [],
   sale_items: [],
   expenses: [],
@@ -66,6 +67,10 @@ const posStore = {
   },
   saveSaleItems(list) {
     syncKey("sale_items", list);
+  },
+  getReturns() { return memoryCache.returns; 
+  },
+  saveReturns(list) { syncKey("returns", list); 
   },
   getExpenses() {
     return memoryCache.expenses;
@@ -112,6 +117,7 @@ async function initDatabase() {
 
   memoryCache.users = data.users || [...DEFAULT_USERS];
   memoryCache.products = data.products || [...DEFAULT_PRODUCTS];
+  memoryCache.returns = data.returns || [];
   memoryCache.sales = data.sales || [];
   memoryCache.sale_items = data.sale_items || [];
   memoryCache.expenses = data.expenses || [];
@@ -131,6 +137,7 @@ async function initDatabase() {
     const liveData = liveSnap.val() || {};
     memoryCache.users = liveData.users || [];
     memoryCache.products = liveData.products || [];
+    memoryCache.returns = liveData.returns || [];
     memoryCache.sales = liveData.sales || [];
     memoryCache.sale_items = liveData.sale_items || [];
     memoryCache.expenses = liveData.expenses || [];
