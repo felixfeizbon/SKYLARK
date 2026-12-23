@@ -3368,7 +3368,6 @@ function checkFirebaseMpesaConfirmation() {
       statusEl.style.color = "#dc2626";
       statusEl.textContent = `Not completed: ${payment.resultDesc || "Cancelled / Failed"}`;
     }
-    activeCheckoutRequestId = null;
   }
 }
 
