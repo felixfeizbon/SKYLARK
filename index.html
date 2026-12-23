@@ -602,6 +602,7 @@
     </div>
     <nav>
       <button type="button" onclick="switchTab('checkout')" id="tab-checkout" class="tab-btn active">New Sale</button>
+		<button type="button" id="btn-returns" class="tab-btn" onclick="openReturnModal()">Returns</button>
       <button type="button" onclick="switchTab('products')" id="tab-products" class="tab-btn">Products</button>
 		<button type="button" id="btn-purchases" class="tab-btn" onclick="openPurchaseModal()">
   Purchases
@@ -844,6 +845,31 @@
       </div>
     </section>
 
+<div id="return-modal" class="modal hidden">
+  <div class="modal-card">
+    <h3>Process Item Return</h3>
+
+    <label for="return-sale">Sale / Receipt #</label>
+    <select id="return-sale"></select>
+
+    <label for="return-item">Item to Return</label>
+    <select id="return-item"></select>
+
+    <label for="return-qty">Quantity to Return</label>
+    <input type="number" id="return-qty" min="1" step="1" value="1" />
+
+    <label for="return-reason">Reason (Optional)</label>
+    <input type="text" id="return-reason" placeholder="e.g. Changed mind / Exchange" />
+
+    <div id="return-preview" style="font-size:13px; color:#475569; margin-top:4px;"></div>
+
+    <div class="modal-actions">
+      <button type="button" onclick="submitReturn()">Confirm Return</button>
+      <button type="button" onclick="closeReturnModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+	  
 <div id="purchase-modal" class="modal hidden">
   <div class="modal-card">
     <h3>Record Stock Purchase</h3>
