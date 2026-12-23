@@ -2113,7 +2113,10 @@ function deleteReportPeriod() {
     return;
   }
 
-  const totalAmount = matchingSales.reduce((sum, s) => sum + Number(s.total_amount || 0), 0);
+  const totalAmount = matchingSales.reduce(
+  (sum, s) => sum + Math.max(0, Number(s.total_amount || 0) - Number(s.refunded_total || 0)),
+  0
+);
   const confirmed = confirm(
     `Delete ${matchingSales.length} sale record(s) totaling KES ${totalAmount.toFixed(2)} for ${bounds.label}?\n\n` +
     `Tip: Export a JSON backup first if you might need this period later.`
