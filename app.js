@@ -357,11 +357,10 @@ async function openReturnModal() {
   const qtyInput = document.getElementById("return-qty");
   const preview = document.getElementById("return-preview");
 
-  const sales = typeof posStore?.getSales === "function" ? await posStore.getSales() : [];
-  const saleItemsAll = typeof posStore?.getSaleItems === "function" ? await posStore.getSaleItems() : [];
+  const sales = posStore.getSales() || [];
+  const saleItemsAll = posStore.getSaleItems() || [];
 
-  // Only show sales that aren't already fully returned
-  const eligibleSales = (Array.isArray(sales) ? sales : [])
+  const eligibleSales = sales
     .filter(s => String(s.status || "").toLowerCase() !== "returned")
     .slice()
     .reverse();
@@ -376,10 +375,7 @@ async function openReturnModal() {
 
   function populateItems() {
     const selectedSaleId = saleSelect.value;
-    const sale = eligibleSales.find(s => String(s.id) === String(selectedSaleId));
-    const lines = Array.isArray(sale?.items) && sale.items.length
-      ? sale.items
-      : saleItemsAll.filter(li => String(li.sale_id) === String(selectedSaleId));
+    const lines = saleItemsAll.filter(li => String(li.sale_id) === String(selectedSaleId));
 
     const returnableLines = lines.filter(li => {
       const qty = Number(li.quantity || 0);
@@ -439,25 +435,19 @@ async function submitReturn() {
     return;
   }
 
-  const sales = typeof posStore?.getSales === "function" ? await posStore.getSales() : [];
+  const sales = posStore.getSales() || [];
   const sale = sales.find(s => String(s.id) === String(saleId));
   if (!sale) {
     alert("Sale not found.");
     return;
   }
 
-  const useSeparateItems = !Array.isArray(sale.items) || !sale.items.length;
-  const saleItemsAll = useSeparateItems && typeof posStore?.getSaleItems === "function"
-    ? await posStore.getSaleItems()
-    : [];
-
-  const targetLines = useSeparateItems
-    ? saleItemsAll.filter(li => String(li.sale_id) === String(saleId))
-    : sale.items;
-
-  const line = targetLines.find(li => String(li.product_id ?? li.id) === String(productId));
+  const saleItemsAll = posStore.getSaleItems() || [];
+  const line = saleItemsAll.find(
+    li => String(li.sale_id) === String(saleId) && String(li.product_id ?? li.id) === String(productId)
+  );
   if (!line) {
-    alert("Line item not found.");
+    alert("Sale line item not found in sale_items.");
     return;
   }
 
@@ -471,34 +461,51 @@ async function submitReturn() {
   const unitPrice = Number(line.unit_price ?? line.net_unit_price ?? 0);
   const refundAmount = Number((qtyToReturn * unitPrice).toFixed(2));
 
-  // 1. Update line item & sale status
+  // 1. Update sale_items line
   line.returned_qty = alreadyReturned + qtyToReturn;
+  posStore.saveSaleItems(saleItemsAll);
+
+  // 2. Update sale record
   sale.refunded_total = Number((Number(sale.refunded_total || 0) + refundAmount).toFixed(2));
   sale.last_return_reason = reason;
-  sale.last_return_by = currentUser ? currentUser.name : "Cashier";
+  sale.last_return_by = typeof currentUser !== "undefined" && currentUser ? currentUser.name : "Cashier";
   sale.last_return_at = new Date().toISOString();
 
-  const allReturned = targetLines.every(li => Number(li.returned_qty || 0) >= Number(li.quantity || 0));
+  const saleLines = saleItemsAll.filter(li => String(li.sale_id) === String(saleId));
+  const allReturned = saleLines.length > 0 && saleLines.every(
+    li => Number(li.returned_qty || 0) >= Number(li.quantity || 0)
+  );
   sale.status = allReturned ? "Returned" : "Partially Returned";
+  posStore.saveSales(sales);
 
-  // 2. Restore product stock
-  const products = typeof posStore?.getProducts === "function" ? await posStore.getProducts() : [];
+  // 3. Restore product stock
+  const products = posStore.getProducts() || [];
   const product = products.find(p => String(p.id) === String(productId));
   if (product) {
-    const currentStock = Number(product.stock_quantity ?? product.stock ?? 0);
-    product.stock_quantity = currentStock + qtyToReturn;
-    if ("stock" in product) product.stock = currentStock + qtyToReturn;
-    if (typeof posStore?.saveProducts === "function") await posStore.saveProducts(products);
+    product.stock_quantity = Number(product.stock_quantity || 0) + qtyToReturn;
+    posStore.saveProducts(products);
   }
 
-  // 3. Save updated sales (and saleItems if stored separately)
-  if (typeof posStore?.saveSales === "function") await posStore.saveSales(sales);
-  if (useSeparateItems && typeof posStore?.saveSaleItems === "function") {
-    await posStore.saveSaleItems(saleItemsAll);
+  // 4. Optional returns log if added to db.js
+  if (typeof posStore.getReturns === "function" && typeof posStore.saveReturns === "function") {
+    const returns = posStore.getReturns() || [];
+    returns.unshift({
+      id: "ret_" + Date.now(),
+      sale_id: sale.id,
+      product_id: productId,
+      product_name: line.name || product?.name || "Item",
+      quantity: qtyToReturn,
+      refund_amount: refundAmount,
+      reason,
+      processed_by: sale.last_return_by,
+      date: new Date().toISOString()
+    });
+    posStore.saveReturns(returns);
   }
 
-  if (typeof renderProducts === "function") renderProducts();
-  if (typeof renderReports === "function") renderReports();
+  if (typeof renderCheckoutProducts === "function") renderCheckoutProducts();
+  if (typeof renderProductsTable === "function") renderProductsTable();
+  if (typeof loadReports === "function") await loadReports();
 
   alert(`Returned ${qtyToReturn} x ${line.name || "item"} (KES ${refundAmount.toFixed(2)}). Stock restored.`);
   closeReturnModal();
