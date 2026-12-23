@@ -195,7 +195,7 @@ function applyRolePermissions() {
 
   const badge = document.getElementById("role-badge");
   const productsTab = document.getElementById("tab-products");
-	const purchasesTab = document.getElementById("tab-purchases");
+	const purchasesTab = document.getElementById("btn-purchases");
   const reportsTab = document.getElementById("tab-reports");
 	const suppliersTab = document.getElementById("tab-suppliers");
   const staffTab = document.getElementById("tab-staff");
