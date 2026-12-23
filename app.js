@@ -350,6 +350,159 @@ function deleteStaffMember(id) {
     renderStaffTable();
   }
 }
+// ==================== RETURN ====================
+async function openReturnModal() {
+  const saleSelect = document.getElementById("return-sale");
+  const itemSelect = document.getElementById("return-item");
+  const qtyInput = document.getElementById("return-qty");
+  const preview = document.getElementById("return-preview");
+
+  const sales = typeof posStore?.getSales === "function" ? await posStore.getSales() : [];
+  const saleItemsAll = typeof posStore?.getSaleItems === "function" ? await posStore.getSaleItems() : [];
+
+  // Only show sales that aren't already fully returned
+  const eligibleSales = (Array.isArray(sales) ? sales : [])
+    .filter(s => String(s.status || "").toLowerCase() !== "returned")
+    .slice()
+    .reverse();
+
+  saleSelect.innerHTML = eligibleSales.length
+    ? eligibleSales.map(s => {
+        const total = Number(s.total_amount ?? s.total ?? 0).toFixed(2);
+        const dateStr = s.created_at ? new Date(s.created_at).toLocaleDateString() : "";
+        return `<option value="${s.id}">#${s.id} - KES ${total} ${dateStr ? `(${dateStr})` : ""}</option>`;
+      }).join("")
+    : `<option value="">No eligible sales found</option>`;
+
+  function populateItems() {
+    const selectedSaleId = saleSelect.value;
+    const sale = eligibleSales.find(s => String(s.id) === String(selectedSaleId));
+    const lines = Array.isArray(sale?.items) && sale.items.length
+      ? sale.items
+      : saleItemsAll.filter(li => String(li.sale_id) === String(selectedSaleId));
+
+    const returnableLines = lines.filter(li => {
+      const qty = Number(li.quantity || 0);
+      const returned = Number(li.returned_qty || 0);
+      return qty - returned > 0;
+    });
+
+    itemSelect.innerHTML = returnableLines.length
+      ? returnableLines.map(li => {
+          const maxQty = Number(li.quantity || 0) - Number(li.returned_qty || 0);
+          const unitPrice = Number(li.unit_price ?? li.net_unit_price ?? 0);
+          const pid = li.product_id ?? li.id;
+          return `<option value="${pid}" data-max="${maxQty}" data-price="${unitPrice}">
+            ${li.name || "Item"} (Max: ${maxQty} @ KES ${unitPrice.toFixed(2)})
+          </option>`;
+        }).join("")
+      : `<option value="">No returnable items</option>`;
+
+    updatePreview();
+  }
+
+  function updatePreview() {
+    const opt = itemSelect.options[itemSelect.selectedIndex];
+    const maxQty = Number(opt?.dataset.max || 0);
+    const unitPrice = Number(opt?.dataset.price || 0);
+    qtyInput.max = maxQty || 1;
+    if (Number(qtyInput.value) > maxQty && maxQty > 0) qtyInput.value = maxQty;
+    const refund = Number(qtyInput.value || 0) * unitPrice;
+    preview.textContent = maxQty > 0 ? `Refund / Credit: KES ${refund.toFixed(2)}` : "";
+  }
+
+  saleSelect.onchange = populateItems;
+  itemSelect.onchange = updatePreview;
+  qtyInput.oninput = updatePreview;
+
+  populateItems();
+
+  const modal = document.getElementById("return-modal");
+  modal.classList.remove("hidden");
+  modal.style.display = "flex";
+}
+
+function closeReturnModal() {
+  const modal = document.getElementById("return-modal");
+  modal.classList.add("hidden");
+  modal.style.display = "none";
+}
+
+async function submitReturn() {
+  const saleId = document.getElementById("return-sale").value;
+  const productId = document.getElementById("return-item").value;
+  const qtyToReturn = Number(document.getElementById("return-qty").value);
+  const reason = document.getElementById("return-reason").value.trim() || "Customer return/exchange";
+
+  if (!saleId || !productId || !Number.isFinite(qtyToReturn) || qtyToReturn <= 0) {
+    alert("Select a sale, an item, and a valid return quantity.");
+    return;
+  }
+
+  const sales = typeof posStore?.getSales === "function" ? await posStore.getSales() : [];
+  const sale = sales.find(s => String(s.id) === String(saleId));
+  if (!sale) {
+    alert("Sale not found.");
+    return;
+  }
+
+  const useSeparateItems = !Array.isArray(sale.items) || !sale.items.length;
+  const saleItemsAll = useSeparateItems && typeof posStore?.getSaleItems === "function"
+    ? await posStore.getSaleItems()
+    : [];
+
+  const targetLines = useSeparateItems
+    ? saleItemsAll.filter(li => String(li.sale_id) === String(saleId))
+    : sale.items;
+
+  const line = targetLines.find(li => String(li.product_id ?? li.id) === String(productId));
+  if (!line) {
+    alert("Line item not found.");
+    return;
+  }
+
+  const alreadyReturned = Number(line.returned_qty || 0);
+  const maxReturnable = Number(line.quantity || 0) - alreadyReturned;
+  if (qtyToReturn > maxReturnable) {
+    alert(`Only ${maxReturnable} unit(s) eligible for return.`);
+    return;
+  }
+
+  const unitPrice = Number(line.unit_price ?? line.net_unit_price ?? 0);
+  const refundAmount = Number((qtyToReturn * unitPrice).toFixed(2));
+
+  // 1. Update line item & sale status
+  line.returned_qty = alreadyReturned + qtyToReturn;
+  sale.refunded_total = Number((Number(sale.refunded_total || 0) + refundAmount).toFixed(2));
+  sale.last_return_reason = reason;
+  sale.last_return_by = currentUser ? currentUser.name : "Cashier";
+  sale.last_return_at = new Date().toISOString();
+
+  const allReturned = targetLines.every(li => Number(li.returned_qty || 0) >= Number(li.quantity || 0));
+  sale.status = allReturned ? "Returned" : "Partially Returned";
+
+  // 2. Restore product stock
+  const products = typeof posStore?.getProducts === "function" ? await posStore.getProducts() : [];
+  const product = products.find(p => String(p.id) === String(productId));
+  if (product) {
+    const currentStock = Number(product.stock_quantity ?? product.stock ?? 0);
+    product.stock_quantity = currentStock + qtyToReturn;
+    if ("stock" in product) product.stock = currentStock + qtyToReturn;
+    if (typeof posStore?.saveProducts === "function") await posStore.saveProducts(products);
+  }
+
+  // 3. Save updated sales (and saleItems if stored separately)
+  if (typeof posStore?.saveSales === "function") await posStore.saveSales(sales);
+  if (useSeparateItems && typeof posStore?.saveSaleItems === "function") {
+    await posStore.saveSaleItems(saleItemsAll);
+  }
+
+  if (typeof renderProducts === "function") renderProducts();
+  if (typeof renderReports === "function") renderReports();
+
+  alert(`Returned ${qtyToReturn} x ${line.name || "item"} (KES ${refundAmount.toFixed(2)}). Stock restored.`);
+  closeReturnModal();
+}
 
 // ==================== SUPPLIER DIRECTORY (ADMIN ONLY) ====================
 function saveSupplier(event) {
