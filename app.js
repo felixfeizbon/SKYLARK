@@ -1156,7 +1156,7 @@ async function deleteProduct(id) {
 }
 
 // ==================== PURCHASES ====================
-function openPurchaseModal() {
+async function openPurchaseModal() {
   if (typeof isAdmin === "function" && !isAdmin()) {
     alert("Admin access required to record purchases.");
     return;
@@ -1165,21 +1165,32 @@ function openPurchaseModal() {
   const productSelect = document.getElementById("purchase-product");
   const supplierSelect = document.getElementById("purchase-supplier");
 
-const productList =
-  (typeof products !== "undefined" && Array.isArray(products) ? products : null) ||
-  posStore?.products ||
-  window.posStore?.products ||
-  [];
+  let productList = [];
+  let supplierList = [];
 
-const supplierList =
-  (typeof suppliers !== "undefined" && Array.isArray(suppliers) ? suppliers : null) ||
-  posStore?.suppliers ||
-  window.posStore?.suppliers ||
-  [];
+  if (typeof posStore?.getProducts === "function") {
+    const res = await posStore.getProducts();
+    productList = Array.isArray(res) ? res : (res?.products || res?.data || []);
+  } else if (Array.isArray(window.products)) {
+    productList = window.products;
+  }
 
-  productSelect.innerHTML = productList
-    .map(p => `<option value="${p.id}" data-cost="${p.cost_price ?? 0}">${p.name} (Stock: ${p.stock_quantity ?? 0})</option>`)
-    .join("");
+  if (typeof posStore?.getSuppliers === "function") {
+    const res = await posStore.getSuppliers();
+    supplierList = Array.isArray(res) ? res : (res?.suppliers || res?.data || []);
+  } else if (Array.isArray(window.suppliers)) {
+    supplierList = window.suppliers;
+  }
+
+  productSelect.innerHTML = productList.length
+    ? productList
+        .map(p => {
+          const cost = p.cost_price ?? p.cost ?? 0;
+          const stock = p.stock_quantity ?? p.stock ?? 0;
+          return `<option value="${p.id}" data-cost="${cost}">${p.name} (Stock: ${stock})</option>`;
+        })
+        .join("")
+    : `<option value="">No products found</option>`;
 
   supplierSelect.innerHTML =
     `<option value="">-- Select Supplier --</option>` +
@@ -1188,7 +1199,8 @@ const supplierList =
       .join("");
 
   const firstProduct = productList[0];
-  document.getElementById("purchase-unit-cost").value = firstProduct?.cost_price ?? 0;
+  document.getElementById("purchase-unit-cost").value =
+    firstProduct?.cost_price ?? firstProduct?.cost ?? 0;
   document.getElementById("purchase-qty").value = 1;
 
   productSelect.onchange = () => {
@@ -1196,7 +1208,9 @@ const supplierList =
     document.getElementById("purchase-unit-cost").value = selected?.dataset.cost ?? 0;
   };
 
-  document.getElementById("purchase-modal").classList.remove("hidden");
+  const modal = document.getElementById("purchase-modal");
+  modal.classList.remove("hidden");
+  modal.style.display = "flex";
 }
 
 function closePurchaseModal() {
@@ -1217,34 +1231,40 @@ async function savePurchase() {
     return;
   }
 
-  const productList = Array.isArray(products) ? products : posStore.products;
+  let productList = [];
+  if (typeof posStore?.getProducts === "function") {
+    const res = await posStore.getProducts();
+    productList = Array.isArray(res) ? res : (res?.products || res?.data || []);
+  }
+
   const product = productList.find(p => String(p.id) === String(productId));
-  if (!product) return;
+  if (!product) {
+    alert("Product not found.");
+    return;
+  }
 
   const totalCost = Number((qty * unitCost).toFixed(2));
+  const currentStock = Number(product.stock_quantity ?? product.stock ?? 0);
 
-  // 1. Update product Stock, Cost, and Supplier (matches Products table)
-  product.stock_quantity = Number(product.stock_quantity || 0) + qty;
+  product.stock_quantity = currentStock + qty;
+  if ("stock" in product) product.stock = currentStock + qty;
   product.cost_price = unitCost;
+  if ("cost" in product) product.cost = unitCost;
   if (supplierName && supplierName !== "-- Select Supplier --") {
     product.supplier = supplierName;
     product.supplier_id = supplierId || product.supplier_id || null;
   }
 
-  // 2. Append expense row (matches Expenses table: Category, Note, Amount)
-  const dateOnly = new Date().toISOString().slice(0, 10);
-  const noteParts = [
-    product.name,
-    `x${qty}`,
-    supplierName && supplierName !== "-- Select Supplier --" ? `from ${supplierName}` : "",
-    ref ? `Ref: ${ref}` : ""
-  ].filter(Boolean);
-
   const expenseRecord = {
     id: "exp_" + Date.now(),
-    date: dateOnly,
+    date: new Date().toISOString().slice(0, 10),
     category: "Stock Purchase",
-    note: noteParts.join(" - "),
+    note: [
+      product.name,
+      `x${qty}`,
+      supplierName && supplierName !== "-- Select Supplier --" ? `from ${supplierName}` : "",
+      ref ? `Ref: ${ref}` : ""
+    ].filter(Boolean).join(" - "),
     amount: totalCost,
     supplier_id: supplierId || null,
     product_id: product.id,
@@ -1253,16 +1273,19 @@ async function savePurchase() {
     reference: ref
   };
 
-  if (Array.isArray(expenses)) {
-    expenses.unshift(expenseRecord);
-  } else if (posStore?.expenses) {
-    posStore.expenses.unshift(expenseRecord);
+  if (typeof posStore?.saveProducts === "function") {
+    await posStore.saveProducts(productList);
   }
 
-  // 3. Persist & refresh both tables
-  if (typeof saveProductToDB === "function") await saveProductToDB(product);
-  if (typeof saveExpenseToDB === "function") await saveExpenseToDB(expenseRecord);
-  if (typeof saveStore === "function") saveStore();
+  if (typeof posStore?.saveExpenses === "function") {
+    let expenseList = [];
+    if (typeof posStore?.getExpenses === "function") {
+      const expRes = await posStore.getExpenses();
+      expenseList = Array.isArray(expRes) ? expRes : (expRes?.expenses || expRes?.data || []);
+    }
+    expenseList.unshift(expenseRecord);
+    await posStore.saveExpenses(expenseList);
+  }
 
   if (typeof renderProducts === "function") renderProducts();
   if (typeof renderExpenses === "function") renderExpenses();
