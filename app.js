@@ -1855,40 +1855,89 @@ function applyItemDiscount(productId) {
   renderCart();
 }
 
+function normalizeVatMeta(source) {
+  const rawCat = String(source?.vat_category ?? source?.tax_category ?? source?.vat ?? "")
+    .trim()
+    .toLowerCase();
+  if (rawCat === "exempt" || rawCat === "ex") {
+    return { vat_category: "exempt", tax_rate: 0 };
+  }
+  if (rawCat === "zero" || rawCat === "0" || rawCat === "0%") {
+    return { vat_category: "zero", tax_rate: 0 };
+  }
+  if (rawCat === "standard" || rawCat === "16" || rawCat === "16%") {
+    return { vat_category: "standard", tax_rate: 16 };
+  }
+  const numRate = Number(source?.tax_rate ?? source?.vat_rate);
+  if (Number.isFinite(numRate) && numRate === 0) {
+    return { vat_category: "zero", tax_rate: 0 };
+  }
+  return { vat_category: "standard", tax_rate: 16 };
+}
+
+function findProductById(productId) {
+  const fromMemory = Array.isArray(allProducts)
+    ? allProducts.find(p => String(p.id) === String(productId))
+    : null;
+  if (fromMemory) return fromMemory;
+
+  const storeProducts = typeof posStore?.getProducts === "function" ? (posStore.getProducts() || []) : [];
+  return storeProducts.find(p => String(p.id) === String(productId)) || null;
+}
+
 function addToCart(productId) {
-  const product = allProducts.find(p => p.id === productId);
+  const product = findProductById(productId);
   if (!product) return;
 
-  if (product.stock_quantity <= 0) {
+  const stockQty = typeof getProductStock === "function"
+    ? getProductStock(product)
+    : Number(product.stock_quantity ?? product.stock ?? 0);
+
+  if (stockQty <= 0) {
     alert(`${product.name} is out of stock!`);
     return;
   }
 
-  const existingItem = cart.find(item => item.product_id === productId);
+  const { vat_category, tax_rate } = normalizeVatMeta(product);
+  const unitPrice = Number(product.selling_price ?? product.price ?? 0) || 0;
+  const costPrice = Number(product.cost_price ?? product.cost ?? 0) || 0;
+  const wholesalePrice = Number(product.wholesale_price ?? product.wholesale ?? unitPrice) || unitPrice;
+
+  const existingItem = cart.find(item => String(item.product_id ?? item.id) === String(productId));
   if (existingItem) {
-    if (existingItem.quantity + 1 > product.stock_quantity) {
+    if (existingItem.quantity + 1 > stockQty) {
       alert("Not enough stock available.");
       return;
     }
+    existingItem.barcode = product.barcode || existingItem.barcode || "";
+    existingItem.vat_category = vat_category;
+    existingItem.tax_rate = tax_rate;
+    existingItem.wholesale_price = wholesalePrice;
     existingItem.quantity += 1;
-    recalcCartItem(existingItem);
+    if (typeof recalcCartItem === "function") recalcCartItem(existingItem);
   } else {
     const newItem = {
+      id: product.id,
       product_id: product.id,
+      barcode: product.barcode || "",
       name: product.name,
-      cost_price: Number(product.cost_price) || 0,
-      unit_price: Number(product.selling_price) || 0,
+      vat_category,
+      tax_rate,
+      cost_price: costPrice,
+      unit_price: unitPrice,
+      wholesale_price: wholesalePrice,
       discount_per_unit: 0,
-      net_unit_price: Number(product.selling_price) || 0,
+      net_unit_price: unitPrice,
       quantity: 1,
-      subtotal: Number(product.selling_price) || 0
+      subtotal: unitPrice
     };
-    recalcCartItem(newItem);
+    if (typeof recalcCartItem === "function") recalcCartItem(newItem);
     cart.push(newItem);
   }
-lastAddedProductId = productId;
+
+  lastAddedProductId = productId;
   const addedItem = cart.find(item => String(item.product_id ?? item.id) === String(productId));
-  if (addedItem) {
+  if (addedItem && typeof notifyItemAdded === "function") {
     notifyItemAdded(
       addedItem.name,
       addedItem.quantity ?? addedItem.qty ?? 1,
@@ -1899,21 +1948,31 @@ lastAddedProductId = productId;
 }
 
 function updateQty(productId, delta) {
-  const index = cart.findIndex(item => item.product_id === productId);
+  const index = cart.findIndex(item => String(item.product_id ?? item.id) === String(productId));
   if (index === -1) return;
 
-  const product = allProducts.find(p => p.id === productId);
-  const newQty = cart[index].quantity + delta;
+  const product = findProductById(productId);
+  const stockQty = product
+    ? (typeof getProductStock === "function"
+        ? getProductStock(product)
+        : Number(product.stock_quantity ?? product.stock ?? Infinity))
+    : Infinity;
+
+  const newQty = Number(cart[index].quantity || 0) + Number(delta || 0);
 
   if (newQty <= 0) {
     cart.splice(index, 1);
-  } else if (product && newQty <= product.stock_quantity) {
+  } else if (newQty <= stockQty) {
+    if (product) {
+      const { vat_category, tax_rate } = normalizeVatMeta(product);
+      cart[index].vat_category = vat_category;
+      cart[index].tax_rate = tax_rate;
+    }
     cart[index].quantity = newQty;
-    recalcCartItem(cart[index]);
+    if (typeof recalcCartItem === "function") recalcCartItem(cart[index]);
   }
   renderCart();
 }
-
 function clearCart() {
   cart = [];
   const tenderedEl = document.getElementById("cash-tendered");
