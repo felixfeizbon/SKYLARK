@@ -841,8 +841,7 @@ function populateProductTableFilterDropdown(productsList) {
   select.value = validOptions.includes(previousValue) ? previousValue : "all";
 }
 
-function getFilteredProducts(productsList) {
-  document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", () => {
   const products = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
   if (products.length) {
     if (typeof populateProductSupplierDropdown === "function") {
@@ -853,7 +852,19 @@ function getFilteredProducts(productsList) {
     }
   }
 });
-	const source = Array.isArray(productsList)
+
+function getProductVatCategorySafe(p) {
+  if (typeof normalizeVatCategory === "function") {
+    return normalizeVatCategory(p?.vat_category ?? p?.tax_category, p?.tax_rate).vat_category;
+  }
+  const raw = String(p?.vat_category ?? p?.tax_category ?? "").trim().toLowerCase();
+  if (raw === "exempt" || raw === "ex") return "exempt";
+  if (raw === "zero" || raw === "0") return "zero";
+  return "standard";
+}
+
+function getFilteredProducts(productsList) {
+  const source = Array.isArray(productsList)
     ? productsList
     : (typeof posStore?.getProducts === "function" ? posStore.getProducts() : []);
 
@@ -863,7 +874,9 @@ function getFilteredProducts(productsList) {
   const filterVal = String(document.getElementById("product-filter-select")?.value || "all");
 
   return source.filter(p => {
-    const stock = getProductStock(p);
+    const stock = typeof getProductStock === "function"
+      ? getProductStock(p)
+      : Number(p?.stock_quantity ?? p?.stock ?? 0);
 
     if (filterVal === "low-stock" && !(stock > 0 && stock <= 5)) {
       return false;
@@ -873,48 +886,15 @@ function getFilteredProducts(productsList) {
     }
     if (filterVal.startsWith("supplier:")) {
       const selectedSupplier = filterVal.slice("supplier:".length).toLowerCase();
-      if (String(p.supplier || "").trim().toLowerCase() !== selectedSupplier) {
+      if (String(p?.supplier || "").trim().toLowerCase() !== selectedSupplier) {
         return false;
       }
     }
 
-    if (!query) return true;
-
-    const barcode = String(p.barcode || "").toLowerCase();
-    const name = String(p.name || "").toLowerCase();
-    const sku = String(p.sku || "").toLowerCase();
-    const supplier = String(p.supplier || "").toLowerCase();
-
-    return (
-      barcode.includes(query) ||
-      name.includes(query) ||
-      sku.includes(query) ||
-      supplier.includes(query)
-    );
-  });
-}
-function filterProductsTable() {
-  const source =
-    typeof posStore?.getProducts === "function"
-      ? posStore.getProducts()
-      : (typeof allProducts !== "undefined" ? allProducts : []);
-
-  const query = String(document.getElementById("product-search-input")?.value || "")
-    .trim()
-    .toLowerCase();
-  const filterVal = String(document.getElementById("product-filter-select")?.value || "all");
-
-  const filtered = (Array.isArray(source) ? source : []).filter(p => {
-    const stock = typeof getProductStock === "function"
-      ? getProductStock(p)
-      : Number(p?.stock_quantity ?? p?.stock ?? 0);
-
-    if (filterVal === "low-stock" && !(stock > 0 && stock <= 5)) return false;
-    if (filterVal === "out-of-stock" && stock !== 0) return false;
-    if (filterVal.startsWith("supplier:")) {
-      const selectedSupplier = filterVal.slice("supplier:".length).toLowerCase();
-      if (String(p?.supplier || "").trim().toLowerCase() !== selectedSupplier) return false;
-    }
+    const vatCategory = getProductVatCategorySafe(p);
+    if (filterVal === "vat-standard" && vatCategory !== "standard") return false;
+    if (filterVal === "vat-zero" && vatCategory !== "zero") return false;
+    if (filterVal === "vat-exempt" && vatCategory !== "exempt") return false;
 
     if (!query) return true;
 
@@ -922,14 +902,29 @@ function filterProductsTable() {
     const name = String(p?.name || "").toLowerCase();
     const sku = String(p?.sku || "").toLowerCase();
     const supplier = String(p?.supplier || "").toLowerCase();
+    const vatLabel = vatCategory === "exempt"
+      ? "exempt ex"
+      : vatCategory === "zero"
+      ? "zero 0 0%"
+      : "standard 16 16%";
 
     return (
       barcode.includes(query) ||
       name.includes(query) ||
       sku.includes(query) ||
-      supplier.includes(query)
+      supplier.includes(query) ||
+      vatLabel.includes(query)
     );
   });
+}
+
+function filterProductsTable() {
+  const source =
+    typeof posStore?.getProducts === "function"
+      ? posStore.getProducts()
+      : (typeof allProducts !== "undefined" ? allProducts : []);
+
+  const filtered = getFilteredProducts(Array.isArray(source) ? source : []);
 
   if (typeof renderProductsTable === "function") {
     renderProductsTable(filtered);
