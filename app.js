@@ -959,7 +959,7 @@ function renderProductsTable(productsArg) {
   const products = getFilteredProducts(baseList);
 
   if (!products.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="padding:12px; color:#64748b; text-align:center;">No matching products found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" style="padding:12px; color:#64748b; text-align:center;">No matching products found.</td></tr>`;
     return;
   }
 
@@ -967,9 +967,24 @@ function renderProductsTable(productsArg) {
     const barcode = p.barcode || "-";
     const sku = p.sku ? `<span class="mono">${p.sku}</span>` : "-";
     const supplier = p.supplier || "-";
+
+    const vatCategory = typeof normalizeVatCategory === "function"
+      ? normalizeVatCategory(p.vat_category ?? p.tax_category, p.tax_rate).vat_category
+      : String(p.vat_category || "standard").toLowerCase();
+
+    const vatBadge = vatCategory === "exempt"
+      ? `<span style="padding:2px 6px; border-radius:4px; font-size:11px; font-weight:700; background:#f1f5f9; color:#475569;">EX</span>`
+      : vatCategory === "zero"
+      ? `<span style="padding:2px 6px; border-radius:4px; font-size:11px; font-weight:700; background:#e0f2fe; color:#0369a1;">0%</span>`
+      : `<span style="padding:2px 6px; border-radius:4px; font-size:11px; font-weight:700; background:#fef3c7; color:#92400e;">16%</span>`;
+
     const cost = getProductCost(p).toFixed(2);
-    const price = getProductPrice(p).toFixed(2);
+    const retailNum = getProductPrice(p);
+    const price = retailNum.toFixed(2);
+    const wholesaleNum = Number(p.wholesale_price ?? p.wholesale ?? retailNum);
+    const wholesale = (Number.isFinite(wholesaleNum) ? wholesaleNum : retailNum).toFixed(2);
     const stock = getProductStock(p);
+    const safeId = JSON.stringify(String(p.id));
 
     return `
       <tr>
@@ -977,12 +992,14 @@ function renderProductsTable(productsArg) {
         <td style="font-weight:600;">${p.name || ""}</td>
         <td>${sku}</td>
         <td>${supplier}</td>
+        <td>${vatBadge}</td>
         <td>KES ${cost}</td>
         <td>KES ${price}</td>
+        <td>KES ${wholesale}</td>
         <td>${stock}</td>
         <td style="white-space:nowrap;">
-          <button type="button" onclick="editProduct(${p.id})" style="background:none; border:none; color:#2563eb; cursor:pointer; text-decoration:underline; margin-right:8px;">Edit</button>
-          <button type="button" onclick="deleteProduct(${p.id})" style="background:none; border:none; color:#dc2626; cursor:pointer; text-decoration:underline;">Delete</button>
+          <button type="button" onclick='editProduct(${safeId})' style="background:none; border:none; color:#2563eb; cursor:pointer; text-decoration:underline; margin-right:8px;">Edit</button>
+          <button type="button" onclick='deleteProduct(${safeId})' style="background:none; border:none; color:#dc2626; cursor:pointer; text-decoration:underline;">Delete</button>
         </td>
       </tr>
     `;
