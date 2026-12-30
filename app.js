@@ -3374,24 +3374,67 @@ async function loadReports() {
   const products = typeof posStore.getProducts === "function" ? (posStore.getProducts() || []) : [];
   const productMap = new Map(products.map(p => [String(p.id), p]));
 
-  // Net revenue after refunds/returns
-  const revenue = todaySales.reduce((sum, s) => {
-    const gross = Number(s.total_amount ?? s.total ?? 0);
-    const refunded = Number(s.refunded_total || 0);
-    return sum + Math.max(0, gross - refunded);
+  const resolveVat = (item) => {
+    const prod = productMap.get(String(item.product_id ?? item.id));
+    const source = {
+      vat_category: item.vat_category ?? item.tax_category ?? prod?.vat_category ?? prod?.tax_category,
+      tax_rate: item.tax_rate ?? item.vat_rate ?? prod?.tax_rate ?? prod?.vat_rate
+    };
+    if (typeof getVatInfo === "function") return getVatInfo(source);
+    const cat = String(source.vat_category || "").toLowerCase();
+    if (cat === "exempt" || cat === "ex") return { code: "exempt", rate: 0 };
+    if (cat === "zero" || cat === "0") return { code: "zero", rate: 0 };
+    return { code: "standard", rate: 0.16 };
+  };
+
+  // Net ex-VAT revenue and VAT breakdown for today's sales
+  let grossExVatToday = 0;
+  let vat16CollectedToday = 0;
+  let zeroRatedToday = 0;
+  let exemptToday = 0;
+
+  // Net profit using remaining (non-returned) quantities on ex-VAT prices
+  let profit = 0;
+
+  for (const item of todayItems) {
+    const soldQty = Number(item.quantity || 0);
+    const returnedQty = Number(item.returned_qty || 0);
+    const netQty = Math.max(0, soldQty - returnedQty);
+
+    const unitPrice = Number(item.unit_price ?? item.net_unit_price ?? 0);
+    const costPrice = Number(item.cost_price || 0);
+    const lineNet = Number(item.subtotal ?? unitPrice * soldQty);
+    const vat = resolveVat(item);
+    const lineVat = Number(item.line_vat ?? lineNet * vat.rate);
+
+    grossExVatToday += lineNet;
+    if (vat.code === "exempt") {
+      exemptToday += lineNet;
+    } else if (vat.code === "zero") {
+      zeroRatedToday += lineNet;
+    } else {
+      vat16CollectedToday += lineVat;
+    }
+
+    profit += (unitPrice - costPrice) * netQty;
+  }
+
+  const refundedNetToday = todaySales.reduce((sum, s) => {
+    if (s.refunded_net !== undefined) return sum + Number(s.refunded_net || 0);
+    const grossRefund = Number(s.refunded_total || 0);
+    // Fallback if an older sale only recorded refunded_total
+    const saleLines = todayItems.filter(li => String(li.sale_id) === String(s.id));
+    const saleNet = saleLines.reduce((a, b) => a + Number(b.subtotal ?? (Number(b.unit_price ?? 0) * Number(b.quantity || 0))), 0);
+    const saleVat = saleLines.reduce((a, b) => a + Number(b.line_vat ?? (Number(b.subtotal ?? 0) * resolveVat(b).rate)), 0);
+    const saleGross = saleNet + saleVat;
+    return sum + (saleGross > 0 ? grossRefund * (saleNet / saleGross) : grossRefund);
   }, 0);
 
+  const refundedVatToday = todaySales.reduce((sum, s) => sum + Number(s.refunded_vat || 0), 0);
   const returnsTotal = todaySales.reduce((sum, s) => sum + Number(s.refunded_total || 0), 0);
 
-  // Net profit using remaining (non-returned) quantities
-  const profit = todayItems.reduce((sum, i) => {
-    const soldQty = Number(i.quantity || 0);
-    const returnedQty = Number(i.returned_qty || 0);
-    const netQty = Math.max(0, soldQty - returnedQty);
-    const unitPrice = Number(i.unit_price ?? i.net_unit_price ?? 0);
-    const costPrice = Number(i.cost_price || 0);
-    return sum + ((unitPrice - costPrice) * netQty);
-  }, 0);
+  const revenue = Math.max(0, grossExVatToday - refundedNetToday);
+  const netVatPayable = Math.max(0, vat16CollectedToday - refundedVatToday);
 
   document.getElementById("rep-revenue").textContent = `KES ${revenue.toFixed(2)}`;
   document.getElementById("rep-profit").textContent = `KES ${profit.toFixed(2)}`;
@@ -3402,8 +3445,20 @@ async function loadReports() {
     returnsEl.textContent = `KES ${returnsTotal.toFixed(2)}`;
   }
 
+  const vatEl = document.getElementById("rep-vat");
+  if (vatEl) {
+    vatEl.textContent = `KES ${netVatPayable.toFixed(2)}`;
+  }
+
   document.getElementById("sales-history-body").innerHTML = allSales.slice(0, 20).map(s => {
-    const gross = Number(s.total_amount ?? s.total ?? 0);
+    const saleLines = allItems.filter(li => String(li.sale_id) === String(s.id));
+    const computedGross = saleLines.reduce((sum, li) => {
+      const lineNet = Number(li.subtotal ?? (Number(li.unit_price ?? li.net_unit_price ?? 0) * Number(li.quantity || 0)));
+      const lineVat = Number(li.line_vat ?? lineNet * resolveVat(li).rate);
+      return sum + lineNet + lineVat;
+    }, 0);
+
+    const gross = Number(s.total_amount ?? s.total ?? computedGross);
     const refunded = Number(s.refunded_total || 0);
     const net = Math.max(0, gross - refunded);
     const status = String(s.status || "").trim();
@@ -3441,8 +3496,12 @@ async function loadReports() {
           const s = saleMap.get(String(li.sale_id));
           const prod = productMap.get(String(li.product_id ?? li.id));
           const qty = Number(li.returned_qty || 0);
+          const vat = resolveVat(li);
           const unitPrice = Number(li.unit_price ?? li.net_unit_price ?? 0);
-          const refund = qty * unitPrice;
+          const fallbackRefund = Number((qty * unitPrice * (1 + vat.rate)).toFixed(2));
+          const refund = li.refunded_net !== undefined || li.refunded_vat !== undefined
+            ? Number(li.refunded_net || 0) + Number(li.refunded_vat || 0)
+            : fallbackRefund;
           const when = s?.last_return_at ? new Date(s.last_return_at).toLocaleTimeString() : "-";
           const itemName = li.name || prod?.name || `Product #${li.product_id ?? ""}`;
           return `
@@ -3458,6 +3517,19 @@ async function loadReports() {
         }).join("")
       : `<tr><td colspan="6" style="color:#64748b;">No returns recorded yet.</td></tr>`;
   }
+
+  // Keep zero-rated and exempt totals accessible if you want to display a VAT breakdown card later
+  window.skylarkDailyVatSummary = {
+    date: todayPrefix,
+    grossExVat: Number(grossExVatToday.toFixed(2)),
+    refundedNet: Number(refundedNetToday.toFixed(2)),
+    netRevenueExVat: Number(revenue.toFixed(2)),
+    vat16Collected: Number(vat16CollectedToday.toFixed(2)),
+    refundedVat: Number(refundedVatToday.toFixed(2)),
+    netVatPayable: Number(netVatPayable.toFixed(2)),
+    zeroRated: Number(zeroRatedToday.toFixed(2)),
+    exempt: Number(exemptToday.toFixed(2))
+  };
 }
 
 window.renderReports = loadReports;
