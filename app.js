@@ -991,6 +991,24 @@ function renderProductsTable(productsArg) {
 
 let editingProductId = null;
 
+function normalizeVatCategory(rawCategory, rawRate) {
+  const cat = String(rawCategory ?? "").trim().toLowerCase();
+  if (cat === "exempt" || cat === "ex" || String(rawRate).toUpperCase() === "EX") {
+    return { vat_category: "exempt", tax_rate: 0 };
+  }
+  if (cat === "zero" || cat === "0" || cat === "zero-rated" || cat === "zero_rated") {
+    return { vat_category: "zero", tax_rate: 0 };
+  }
+  if (cat === "standard" || cat === "16" || cat === "16%" || Number(rawRate) === 16) {
+    return { vat_category: "standard", tax_rate: 16 };
+  }
+  const numRate = Number(rawRate);
+  if (Number.isFinite(numRate) && numRate === 0 && rawRate !== undefined && rawRate !== "") {
+    return { vat_category: "zero", tax_rate: 0 };
+  }
+  return { vat_category: "standard", tax_rate: 16 };
+}
+
 function saveProducts(event) {
   if (event && typeof event.preventDefault === "function") {
     event.preventDefault();
@@ -1001,8 +1019,10 @@ function saveProducts(event) {
   const name = String(document.getElementById("prod-name")?.value || "").trim();
   const supplier = String(document.getElementById("prod-supplier")?.value || "").trim();
 
+  const rawVatCategory = document.getElementById("prod-vat-category")?.value ?? "standard";
   const rawCost = document.getElementById("prod-cost")?.value ?? "";
   const rawPrice = document.getElementById("prod-price")?.value ?? "";
+  const rawWholesale = document.getElementById("prod-wholesale-price")?.value ?? "";
   const rawStock = document.getElementById("prod-stock")?.value ?? "";
 
   if (!name) {
@@ -1020,6 +1040,9 @@ function saveProducts(event) {
   const existing = idx >= 0 ? products[idx] : null;
   const prevCost = existing ? getProductCost(existing) : 0;
   const prevPrice = existing ? getProductPrice(existing) : 0;
+  const prevWholesale = existing
+    ? Number(existing.wholesale_price ?? existing.wholesale ?? prevPrice)
+    : 0;
   const prevStock = existing ? getProductStock(existing) : 0;
 
   const parseNum = (raw, fallback) => {
@@ -1030,7 +1053,15 @@ function saveProducts(event) {
 
   const safeCost = parseNum(rawCost, prevCost);
   const safePrice = parseNum(rawPrice, prevPrice);
+  const safeWholesale = String(rawWholesale).trim() === ""
+    ? (existing ? prevWholesale : safePrice)
+    : parseNum(rawWholesale, safePrice);
   const safeStock = parseNum(rawStock, prevStock);
+
+  const { vat_category, tax_rate } = normalizeVatCategory(
+    rawVatCategory || existing?.vat_category,
+    existing?.tax_rate
+  );
 
   const nextId = existing
     ? existing.id
@@ -1045,10 +1076,13 @@ function saveProducts(event) {
     sku: sku || existing?.sku || "",
     name,
     supplier: supplier || existing?.supplier || "",
+    vat_category,
+    tax_rate,
     cost: safeCost,
     cost_price: safeCost,
     price: safePrice,
     selling_price: safePrice,
+    wholesale_price: safeWholesale,
     stock: safeStock,
     stock_quantity: safeStock,
     quantity: safeStock,
@@ -1062,6 +1096,7 @@ function saveProducts(event) {
   }
 
   posStore.saveProducts(products);
+  if (typeof allProducts !== "undefined") allProducts = products;
   editingProductId = null;
 
   renderProductsTable(products);
@@ -1077,16 +1112,23 @@ function escapeCsvCell(val) {
 
 function exportProductsCSV() {
   const products = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
-  const headers = ["Barcode", "Name", "SKU", "Supplier", "Cost", "Price", "Stock"];
-  const rows = products.map(p => [
-    escapeCsvCell(p.barcode || ""),
-    escapeCsvCell(p.name || ""),
-    escapeCsvCell(p.sku || ""),
-    escapeCsvCell(p.supplier || ""),
-    escapeCsvCell(Number(p.cost ?? p.buying_price ?? 0)),
-    escapeCsvCell(Number(p.price ?? p.unit_price ?? 0)),
-    escapeCsvCell(Number(p.stock ?? p.quantity ?? 0))
-  ].join(","));
+  const headers = ["Barcode", "Name", "SKU", "Supplier", "VAT", "Cost", "Price", "Wholesale", "Stock"];
+  const rows = products.map(p => {
+    const vat = normalizeVatCategory(p.vat_category ?? p.tax_category, p.tax_rate).vat_category;
+    const retailPrice = Number(p.price ?? p.selling_price ?? p.unit_price ?? 0);
+    const wholesalePrice = Number(p.wholesale_price ?? p.wholesale ?? retailPrice);
+    return [
+      escapeCsvCell(p.barcode || ""),
+      escapeCsvCell(p.name || ""),
+      escapeCsvCell(p.sku || ""),
+      escapeCsvCell(p.supplier || ""),
+      escapeCsvCell(vat),
+      escapeCsvCell(Number(p.cost ?? p.cost_price ?? p.buying_price ?? 0)),
+      escapeCsvCell(retailPrice),
+      escapeCsvCell(wholesalePrice),
+      escapeCsvCell(Number(p.stock ?? p.stock_quantity ?? p.quantity ?? 0))
+    ].join(",");
+  });
 
   const csvContent = [headers.join(","), ...rows].join("\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -1160,6 +1202,10 @@ function importProductsCSV(event) {
     const hasHeader = firstRow.includes("barcode") || firstRow.includes("name") || firstRow.includes("sku");
     const dataLines = hasHeader ? lines.slice(1) : lines;
 
+    // Detect whether the CSV includes VAT and Wholesale columns (9-col) or legacy 7-col format
+    const hasVatCol = hasHeader && firstRow.includes("vat");
+    const hasWholesaleCol = hasHeader && firstRow.includes("wholesale");
+
     const existing = typeof posStore?.getProducts === "function" ? posStore.getProducts() : [];
     let nextId = existing.length ? Math.max(...existing.map(p => Number(p.id) || 0)) + 1 : 1;
     let added = 0;
@@ -1172,9 +1218,27 @@ function importProductsCSV(event) {
 
       const sku = cols[2] || "";
       const supplier = cols[3] || "";
-      const cost = Number(cols[4]) || 0;
-      const price = Number(cols[5]) || 0;
-      const stock = Number(cols[6]) || 0;
+
+      let vatRaw = "standard";
+      let cost = 0;
+      let price = 0;
+      let wholesale = 0;
+      let stock = 0;
+
+      if (hasVatCol || cols.length >= 9) {
+        vatRaw = cols[4] || "standard";
+        cost = Number(cols[5]) || 0;
+        price = Number(cols[6]) || 0;
+        wholesale = hasWholesaleCol || cols.length >= 9 ? (Number(cols[7]) || price) : price;
+        stock = Number(cols[cols.length >= 9 ? 8 : 7]) || 0;
+      } else {
+        cost = Number(cols[4]) || 0;
+        price = Number(cols[5]) || 0;
+        wholesale = price;
+        stock = Number(cols[6]) || 0;
+      }
+
+      const { vat_category, tax_rate } = normalizeVatCategory(vatRaw);
 
       existing.push({
         id: nextId++,
@@ -1182,25 +1246,62 @@ function importProductsCSV(event) {
         name,
         sku,
         supplier,
+        vat_category,
+        tax_rate,
         cost,
+        cost_price: cost,
         buying_price: cost,
         price,
+        selling_price: price,
         unit_price: price,
+        wholesale_price: wholesale,
         stock,
-  quantity: stock,
-  qty: stock,
+        stock_quantity: stock,
         quantity: stock,
+        qty: stock,
         updated_at: new Date().toISOString()
       });
       added++;
     });
 
     posStore.saveProducts(existing);
-    renderProductsTable();
+    if (typeof allProducts !== "undefined") allProducts = existing;
+    renderProductsTable(existing);
     alert(`Imported ${added} product(s) from CSV.`);
   };
 
   reader.readAsText(file);
+}
+
+function populateProductFormFields(product) {
+  const barcodeEl = document.getElementById("prod-barcode");
+  const skuEl = document.getElementById("prod-sku");
+  const nameEl = document.getElementById("prod-name");
+  const supplierEl = document.getElementById("prod-supplier");
+  const vatEl = document.getElementById("prod-vat-category");
+  const costEl = document.getElementById("prod-cost");
+  const priceEl = document.getElementById("prod-price");
+  const wholesaleEl = document.getElementById("prod-wholesale-price");
+  const stockEl = document.getElementById("prod-stock");
+
+  if (barcodeEl) barcodeEl.value = product.barcode || "";
+  if (skuEl) skuEl.value = product.sku || "";
+  if (nameEl) nameEl.value = product.name || "";
+  if (supplierEl) supplierEl.value = product.supplier || "";
+  if (vatEl) {
+    vatEl.value = normalizeVatCategory(
+      product.vat_category ?? product.tax_category,
+      product.tax_rate
+    ).vat_category;
+  }
+  if (costEl) costEl.value = Number(product.cost_price ?? product.cost ?? 0);
+  if (priceEl) priceEl.value = Number(product.selling_price ?? product.price ?? 0);
+  if (wholesaleEl) {
+    wholesaleEl.value = Number(
+      product.wholesale_price ?? product.selling_price ?? product.price ?? 0
+    );
+  }
+  if (stockEl) stockEl.value = Number(product.stock_quantity ?? product.stock ?? 0);
 }
 
 function editProduct(id) {
@@ -1209,14 +1310,15 @@ function editProduct(id) {
     return;
   }
 
-  const product = allProducts.find(p => p.id === id);
+  const sourceList = (typeof allProducts !== "undefined" && allProducts?.length)
+    ? allProducts
+    : (posStore.getProducts() || []);
+  const product = sourceList.find(p => String(p.id) === String(id));
   if (!product) return;
-  document.getElementById("prod-barcode").value = product.barcode;
-  document.getElementById("prod-name").value = product.name;
-  document.getElementById("prod-cost").value = product.cost_price;
-  document.getElementById("prod-price").value = product.selling_price;
-  document.getElementById("prod-stock").value = product.stock;
-  document.getElementById("prod-price").focus();
+
+  editingProductId = product.id;
+  populateProductFormFields(product);
+  document.getElementById("prod-price")?.focus();
 }
 
 function setupProductBarcodeJump() {
@@ -1236,12 +1338,11 @@ function setupProductBarcodeJump() {
 
       const existing = allProducts.find(p => String(p.barcode).trim() === code);
       if (existing) {
-        nameInput.value = existing.name;
-        document.getElementById("prod-cost").value = existing.cost_price;
-        document.getElementById("prod-price").value = existing.selling_price;
-        document.getElementById("prod-stock").value = existing.stock;
-        document.getElementById("prod-stock").focus();
+        editingProductId = existing.id;
+        populateProductFormFields(existing);
+        document.getElementById("prod-stock")?.focus();
       } else {
+        editingProductId = null;
         nameInput.focus();
       }
     }
