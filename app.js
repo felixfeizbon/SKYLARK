@@ -2626,6 +2626,28 @@ function createInvoiceFromCart() {
     printInvoice(targetInvoice);
   }
 }
+// ==================== VAT HELPER ====================
+function getVatInfo(item) {
+  const rawCat = String(item.vat_category ?? item.tax_category ?? "").toLowerCase();
+  const rawRate = item.tax_rate ?? item.vat_rate;
+
+  if (rawCat === "exempt" || rawCat === "ex" || String(rawRate).toUpperCase() === "EX") {
+    return { code: "exempt", label: "EX", rate: 0 };
+  }
+  if (rawCat === "zero" || rawCat === "0" || Number(rawRate) === 0 && rawRate !== undefined && rawRate !== null && rawRate !== "") {
+    return { code: "zero", label: "0%", rate: 0 };
+  }
+  if (rawCat === "standard" || Number(rawRate) === 16 || rawCat === "") {
+    return { code: "standard", label: "16%", rate: 0.16 };
+  }
+
+  const numericRate = Number(rawRate);
+  if (!Number.isNaN(numericRate) && numericRate > 0) {
+    return { code: "custom", label: `${numericRate}%`, rate: numericRate / 100 };
+  }
+  return { code: "standard", label: "16%", rate: 0.16 };
+}
+
 // ==================== 80MM THERMAL RECEIPT ====================
 function printReceipt(
   saleId,
@@ -2637,7 +2659,7 @@ function printReceipt(
   servedBy = "Admin",
   cashTendered = 0,
   cashChange = 0,
-totalDiscount = 0
+  totalDiscount = 0
 ) {
   const receiptDiv = document.getElementById("receipt-print-area");
   if (!receiptDiv) {
@@ -2647,31 +2669,53 @@ totalDiscount = 0
 
   const isCash = String(method).toLowerCase() === "cash";
 
-const itemRows = items.map((item, idx) => {
+  let subtotalExVat = 0;
+  let vat16Total = 0;
+  let zeroRatedTotal = 0;
+  let exemptTotal = 0;
+  let grossItemsTotal = 0;
+
+  const itemRows = items.map((item, idx) => {
+    const qty = Number(item.quantity || 0);
     const unitPrice = Number(item.net_unit_price ?? item.unit_price ?? 0);
-    const amount = Number(item.subtotal ?? unitPrice * item.quantity);
+    const lineNet = Number(item.subtotal ?? unitPrice * qty);
+    const vat = getVatInfo(item);
+    const lineVat = Number(item.line_vat ?? lineNet * vat.rate);
+    const lineGross = Number(item.line_total ?? lineNet + lineVat);
+
+    subtotalExVat += lineNet;
+    grossItemsTotal += lineGross;
+
+    if (vat.code === "exempt") {
+      exemptTotal += lineNet;
+    } else if (vat.code === "zero") {
+      zeroRatedTotal += lineNet;
+    } else {
+      vat16Total += lineVat;
+    }
 
     return `
       <tr>
         <td style="padding:2px 1px; vertical-align:top; border:none; background:none; white-space:nowrap;">${idx + 1}</td>
         <td style="padding:2px 2px; vertical-align:top; border:none; background:none; word-break:break-word;">${item.name}</td>
-        <td style="padding:2px 1px; vertical-align:top; text-align:right; border:none; background:none; white-space:nowrap;">${item.quantity}</td>
-        <td style="padding:2px 1px; vertical-align:top; text-align:center; border:none; background:none; white-space:nowrap;"></td>
+        <td style="padding:2px 1px; vertical-align:top; text-align:right; border:none; background:none; white-space:nowrap;">${qty}</td>
+        <td style="padding:2px 1px; vertical-align:top; text-align:center; border:none; background:none; white-space:nowrap;">${vat.label}</td>
         <td style="padding:2px 1px; vertical-align:top; text-align:right; border:none; background:none; white-space:nowrap;">${unitPrice.toFixed(2)}</td>
-        <td style="padding:2px 1px; vertical-align:top; text-align:right; border:none; background:none; white-space:nowrap;">${amount.toFixed(2)}</td>
+        <td style="padding:2px 1px; vertical-align:top; text-align:right; border:none; background:none; white-space:nowrap;">${lineGross.toFixed(2)}</td>
       </tr>
     `;
   }).join("");
 
- 
+  const discountVal = Number(totalDiscount || 0);
+  const finalTotal = Number(total ?? (grossItemsTotal - discountVal));
 
- receiptDiv.innerHTML = `
-<img src="/logo.png" alt="Skylark Logo" style="max-width:42mm; max-height:16mm; width:auto; height:auto; margin-top:0; object-fit:contain; display:inline-block;" />
-</div> 
-<div style="text-align:center; margin-bottom:6px;">
-<div style="width:100%; max-width:74mm; margin:0 auto; font-family:Consolas, monospace; color:#000;">
-<div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px; font-size:10.5px; line-height:1.35;">
-<div style="font-size:15px; font-weight:800; letter-spacing:0.4px; line-height:1.2; margin-bottom:2px;">SKYLARK AFRICA MERCHANT</div>
+  receiptDiv.innerHTML = `
+    <div style="width:100%; max-width:74mm; margin:0 auto; font-family:Consolas, monospace; color:#000;">
+      <div style="text-align:center; margin-bottom:4px;">
+        <img src="/logo.png" alt="Skylark Logo" style="max-width:42mm; max-height:16mm; width:auto; height:auto; margin-top:0; object-fit:contain; display:inline-block;" />
+      </div>
+      <div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px; font-size:10.5px; line-height:1.35;">
+        <div style="font-size:15px; font-weight:800; letter-spacing:0.4px; line-height:1.2; margin-bottom:2px;">SKYLARK AFRICA MERCHANT</div>
         TEL: 0729635057/0110070389<br/>
         P.O. Box 210-20152, OLENGURUONE-KENYA<br/>
         PIN NO: P057584555G<br/>
@@ -2707,16 +2751,36 @@ const itemRows = items.map((item, idx) => {
         </tbody>
       </table>
 
-<div style="border-top:1px dashed #000; margin-top:6px; padding-top:6px; font-size:10.5px; line-height:1.4;">
-        ${Number(totalDiscount) > 0 ? `
+      <div style="border-top:1px dashed #000; margin-top:6px; padding-top:6px; font-size:10px; line-height:1.4;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span style="white-space:nowrap;">Subtotal (Ex-VAT):</span>
+          <span style="white-space:nowrap;">KES ${subtotalExVat.toFixed(2)}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span style="white-space:nowrap;">VAT (16%):</span>
+          <span style="white-space:nowrap;">KES ${vat16Total.toFixed(2)}</span>
+        </div>
+        ${zeroRatedTotal > 0 ? `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <span style="white-space:nowrap;">Discount:</span>
-            <span style="white-space:nowrap;">-KES ${Number(totalDiscount).toFixed(2)}</span>
+            <span style="white-space:nowrap;">Zero-Rated (0%):</span>
+            <span style="white-space:nowrap;">KES ${zeroRatedTotal.toFixed(2)}</span>
           </div>
         ` : ""}
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-weight:bold;">
-          <span style="white-space:nowrap;">Total:</span>
-          <span style="white-space:nowrap;">KES ${Number(total).toFixed(2)}</span>
+        ${exemptTotal > 0 ? `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span style="white-space:nowrap;">Exempt (EX):</span>
+            <span style="white-space:nowrap;">KES ${exemptTotal.toFixed(2)}</span>
+          </div>
+        ` : ""}
+        ${discountVal > 0 ? `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span style="white-space:nowrap;">Discount:</span>
+            <span style="white-space:nowrap;">-KES ${discountVal.toFixed(2)}</span>
+          </div>
+        ` : ""}
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; font-weight:bold; font-size:11px; border-top:1px dashed #000; margin-top:4px; padding-top:4px;">
+          <span style="white-space:nowrap;">Total (Incl. VAT):</span>
+          <span style="white-space:nowrap;">KES ${finalTotal.toFixed(2)}</span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
           <span style="white-space:nowrap;">Cash:</span>
@@ -2730,8 +2794,7 @@ const itemRows = items.map((item, idx) => {
         <div style="margin-top:2px;">You Were Served By: ${servedBy}</div>
         <div style="border-top:1px dashed #000; margin-top:6px; padding-top:4px; text-align:center; font-size:9px;">
           Thank you for your business! Visit us again soon.<br/>
-		  Goods once sold are not returnable.
-          
+          Goods once sold are not returnable.
         </div>
       </div>
     </div>
@@ -2744,8 +2807,6 @@ const itemRows = items.map((item, idx) => {
 }
 
 // ==================== PRINTABLE INVOICES ====================
-
-
 function printInvoice(inv) {
   const printArea = document.getElementById("receipt-print-area");
   if (!printArea) {
@@ -2754,8 +2815,46 @@ function printInvoice(inv) {
   }
 
   const isPaid = String(inv.status || "").toUpperCase() === "PAID";
-  const totalAmount = Number(inv.total_amount || 0);
   const discountAmount = Number(inv.total_discount || 0);
+
+  let subtotalExVat = 0;
+  let vat16Total = 0;
+  let zeroRatedTotal = 0;
+  let exemptTotal = 0;
+  let grossTotal = 0;
+
+  const rowsHtml = inv.items.map((item, idx) => {
+    const qty = Number(item.quantity || 0);
+    const unitPrice = Number(item.unit_price || 0);
+    const lineNet = Number(item.subtotal ?? unitPrice * qty);
+    const vat = getVatInfo(item);
+    const lineVat = Number(item.line_vat ?? lineNet * vat.rate);
+    const lineGross = Number(item.line_total ?? lineNet + lineVat);
+
+    subtotalExVat += lineNet;
+    grossTotal += lineGross;
+
+    if (vat.code === "exempt") {
+      exemptTotal += lineNet;
+    } else if (vat.code === "zero") {
+      zeroRatedTotal += lineNet;
+    } else {
+      vat16Total += lineVat;
+    }
+
+    return `
+      <tr>
+        <td style="padding:8px; border:1px solid #cbd5e1;">${idx + 1}</td>
+        <td style="padding:8px; border:1px solid #cbd5e1;">${item.name}</td>
+        <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${qty}</td>
+        <td style="padding:8px; border:1px solid #cbd5e1; text-align:center;">${vat.label}</td>
+        <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${unitPrice.toFixed(2)}</td>
+        <td style="padding:8px; border:1px solid #cbd5e1; text-align:right; font-weight:600;">${lineGross.toFixed(2)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  const totalAmount = Number(inv.total_amount ?? (grossTotal - discountAmount));
   const balanceDue = isPaid ? 0 : Math.max(0, Number((inv.balance_due ?? totalAmount).toFixed(2)));
 
   const logoHtml = `
@@ -2763,16 +2862,6 @@ function printInvoice(inv) {
       <img src="logo.png" alt="Skylark Africa" style="max-width:55mm; max-height:22mm; width:auto; height:auto; object-fit:contain; display:inline-block;" onerror="this.src='${typeof LOGO_BASE64 !== 'undefined' ? LOGO_BASE64 : ''}'; this.onerror=null;" />
     </div>
   `;
-
-  const rowsHtml = inv.items.map((item, idx) => `
-    <tr>
-      <td style="padding:8px; border:1px solid #cbd5e1;">${idx + 1}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1;">${item.name}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${item.quantity}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${Number(item.unit_price).toFixed(2)}</td>
-      <td style="padding:8px; border:1px solid #cbd5e1; text-align:right; font-weight:600;">${Number(item.subtotal).toFixed(2)}</td>
-    </tr>
-  `).join("");
 
   const paymentSummaryHtml = isPaid
     ? `
@@ -2829,6 +2918,7 @@ function printInvoice(inv) {
             <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:45px;">#</th>
             <th style="padding:8px; border:1px solid #cbd5e1; text-align:left;">Item Description</th>
             <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:70px;">Qty</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:center; width:70px;">VAT%</th>
             <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:110px;">Unit Price</th>
             <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:120px;">Total (KES)</th>
           </tr>
@@ -2845,7 +2935,27 @@ function printInvoice(inv) {
           ACCOUNT NO: <strong>555657</strong> (Quote INV-${inv.id})<br/>
           <div style="margin-top:14px;">Prepared by: <strong>${inv.issued_by}</strong></div>
         </div>
-        <div style="min-width:220px; font-size:14px;">
+        <div style="min-width:240px; font-size:14px;">
+          <div style="display:flex; justify-content:space-between; padding:4px 0;">
+            <span>Subtotal (Ex-VAT):</span>
+            <span>KES ${subtotalExVat.toFixed(2)}</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:4px 0;">
+            <span>VAT (16%):</span>
+            <span>KES ${vat16Total.toFixed(2)}</span>
+          </div>
+          ${zeroRatedTotal > 0 ? `
+            <div style="display:flex; justify-content:space-between; padding:4px 0;">
+              <span>Zero-Rated (0%):</span>
+              <span>KES ${zeroRatedTotal.toFixed(2)}</span>
+            </div>
+          ` : ""}
+          ${exemptTotal > 0 ? `
+            <div style="display:flex; justify-content:space-between; padding:4px 0;">
+              <span>Exempt (EX):</span>
+              <span>KES ${exemptTotal.toFixed(2)}</span>
+            </div>
+          ` : ""}
           ${discountAmount > 0 ? `
             <div style="display:flex; justify-content:space-between; padding:4px 0;">
               <span>Discount:</span>
