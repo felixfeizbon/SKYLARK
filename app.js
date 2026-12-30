@@ -1871,6 +1871,57 @@ function clearCart() {
   renderCart();
 }
 
+function getCartMaxStock(itemId) {
+  const products = typeof posStore?.getProducts === "function"
+    ? (posStore.getProducts() || [])
+    : (typeof allProducts !== "undefined" ? allProducts : []);
+  const prod = products.find(p => String(p.id) === String(itemId));
+  if (!prod) return Infinity;
+  const stock = typeof getProductStock === "function"
+    ? getProductStock(prod)
+    : Number(prod.stock_quantity ?? prod.stock ?? prod.quantity ?? Infinity);
+  return Number.isFinite(stock) ? stock : Infinity;
+}
+
+function setCartItemQty(itemId, rawValue) {
+  const idx = cart.findIndex(item => String(item.product_id ?? item.id) === String(itemId));
+  if (idx === -1) return;
+
+  const item = cart[idx];
+  const parsed = Math.floor(Number(rawValue));
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    removeCartItem(itemId);
+    return;
+  }
+
+  const maxStock = getCartMaxStock(itemId);
+  let nextQty = parsed;
+  if (Number.isFinite(maxStock) && maxStock > 0 && parsed > maxStock) {
+    nextQty = maxStock;
+    alert(`Only ${maxStock} in stock for ${item.name}. Quantity adjusted.`);
+  }
+
+  const unitPrice = Number(item.unit_price || 0);
+  const discPerUnit = Number(item.discount_per_unit || 0);
+  const netPrice = Number(item.net_unit_price ?? Math.max(0, unitPrice - discPerUnit));
+
+  item.quantity = nextQty;
+  item.subtotal = Number((netPrice * nextQty).toFixed(2));
+
+  renderCart();
+}
+
+function removeCartItem(itemId) {
+  const idx = cart.findIndex(item => String(item.product_id ?? item.id) === String(itemId));
+  if (idx === -1) return;
+
+  cart.splice(idx, 1);
+  if (typeof lastAddedProductId !== "undefined" && String(lastAddedProductId) === String(itemId)) {
+    lastAddedProductId = null;
+  }
+  renderCart();
+}
+
 function renderCart() {
   const container = document.getElementById("cart-items");
   if (!container) return;
@@ -1882,46 +1933,74 @@ function renderCart() {
     return;
   }
 
+  let grandTotal = 0;
+
   container.innerHTML = cart.map(item => {
     const unitPrice = Number(item.unit_price || 0);
     const discPerUnit = Number(item.discount_per_unit || 0);
     const netPrice = Number(item.net_unit_price ?? Math.max(0, unitPrice - discPerUnit));
-    const lineTotal = Number(item.subtotal ?? netPrice * item.quantity);
-const itemId = item.product_id ?? item.id;
-const isJustAdded = lastAddedProductId !== null && String(itemId) === String(lastAddedProductId);
-const rowClass = isJustAdded ? "cart-row cart-item-row just-added" : "cart-row cart-item-row";
+    const qty = Number(item.quantity || 1);
+    const lineNet = Number(item.subtotal ?? netPrice * qty);
+
+    const vatInfo = typeof getVatInfo === "function" ? getVatInfo(item) : { code: "standard", label: "16%", rate: 0.16 };
+    const lineVat = Number(item.line_vat ?? lineNet * vatInfo.rate);
+    const lineGross = Number((lineNet + lineVat).toFixed(2));
+    grandTotal += lineGross;
+
+    const itemId = item.product_id ?? item.id;
+    const safeId = JSON.stringify(String(itemId));
+    const maxStock = getCartMaxStock(itemId);
+    const isJustAdded = typeof lastAddedProductId !== "undefined" && lastAddedProductId !== null && String(itemId) === String(lastAddedProductId);
+    const rowClass = isJustAdded ? "cart-row cart-item-row just-added" : "cart-row cart-item-row";
+
     return `
-      <div class="cart-row">
-        <div style="flex:1; padding-right:6px;">
+      <div class="${rowClass}" style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+        <div style="flex:1; min-width:0; padding-right:4px;">
           <div style="font-weight:600; line-height:1.25;">${item.name}</div>
           <div style="font-size:12px; color:#64748b;">
             ${discPerUnit > 0
               ? `<s>${unitPrice.toFixed(2)}</s> → <strong>${netPrice.toFixed(2)}</strong> (-${discPerUnit.toFixed(2)})`
               : `@ ${unitPrice.toFixed(2)}`}
+            <span style="margin-left:4px; font-weight:600;">(${vatInfo.label})</span>
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:6px;">
-          <button type="button" onclick="applyItemDiscount(${item.product_id})" class="qty-btn" style="width:auto; padding:0 8px; font-size:11px;">Disc</button>
-          <button type="button" onclick="updateQty(${item.product_id}, -1)" class="qty-btn">-</button>
-          <span style="min-width:20px; text-align:center; font-weight:700;">${item.quantity}</span>
-          <button type="button" onclick="updateQty(${item.product_id}, 1)" class="qty-btn">+</button>
+        <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+          <button type="button" onclick='applyItemDiscount(${safeId})' class="qty-btn" style="width:auto; padding:0 8px; font-size:11px;">Disc</button>
+          <button type="button" onclick='updateQty(${safeId}, -1)' class="qty-btn">-</button>
+          <input
+            type="number"
+            min="1"
+            ${Number.isFinite(maxStock) && maxStock > 0 ? `max="${maxStock}"` : ""}
+            value="${qty}"
+            aria-label="Quantity for ${item.name}"
+            onchange='setCartItemQty(${safeId}, this.value)'
+            onkeydown="if (event.key === 'Enter') { this.blur(); }"
+            style="width:54px; height:28px; text-align:center; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; font-size:13px; background:#fff; color:#0f172a;"
+          />
+          <button type="button" onclick='updateQty(${safeId}, 1)' class="qty-btn">+</button>
         </div>
         <div style="min-width:68px; text-align:right; font-weight:700;">
-          ${lineTotal.toFixed(2)}
+          ${lineGross.toFixed(2)}
         </div>
+        <button
+          type="button"
+          title="Remove ${item.name}"
+          aria-label="Remove ${item.name}"
+          onclick='removeCartItem(${safeId})'
+          style="width:26px; height:28px; border:1px solid #fecaca; border-radius:6px; background:#fef2f2; color:#dc2626; font-weight:800; cursor:pointer; flex-shrink:0;"
+        >&times;</button>
       </div>
     `;
   }).join("");
 
-  const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
-  document.getElementById("cart-total").textContent = `KES ${total.toFixed(2)}`;
+  document.getElementById("cart-total").textContent = `KES ${grandTotal.toFixed(2)}`;
   calculateChange();
-const highlightedRow = document.querySelector(".cart-item-row.just-added");
+
+  const highlightedRow = document.querySelector(".cart-item-row.just-added");
   if (highlightedRow) {
     highlightedRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 }
-
 let mpesaPollTimer = null;
 
 function togglePaymentFields() {
