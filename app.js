@@ -1031,7 +1031,18 @@ function saveProducts(event) {
   const name = String(document.getElementById("prod-name")?.value || "").trim();
   const supplier = String(document.getElementById("prod-supplier")?.value || "").trim();
 
-  const rawVatCategory = document.getElementById("prod-vat-category")?.value ?? "standard";
+  const rawVatSelect = String(document.getElementById("prod-vat-category")?.value ?? "standard")
+    .trim()
+    .toLowerCase();
+
+  const vat_category =
+    rawVatSelect === "exempt" || rawVatSelect === "ex"
+      ? "exempt"
+      : rawVatSelect === "zero" || rawVatSelect === "0" || rawVatSelect === "0%"
+      ? "zero"
+      : "standard";
+  const tax_rate = vat_category === "standard" ? 16 : 0;
+
   const rawCost = document.getElementById("prod-cost")?.value ?? "";
   const rawPrice = document.getElementById("prod-price")?.value ?? "";
   const rawWholesale = document.getElementById("prod-wholesale-price")?.value ?? "";
@@ -1070,11 +1081,6 @@ function saveProducts(event) {
     : parseNum(rawWholesale, safePrice);
   const safeStock = parseNum(rawStock, prevStock);
 
-  const { vat_category, tax_rate } = normalizeVatCategory(
-    rawVatCategory || existing?.vat_category,
-    existing?.tax_rate
-  );
-
   const nextId = existing
     ? existing.id
     : products.length
@@ -1089,7 +1095,9 @@ function saveProducts(event) {
     name,
     supplier: supplier || existing?.supplier || "",
     vat_category,
+    vat: vat_category,
     tax_rate,
+    vat_rate: tax_rate,
     cost: safeCost,
     cost_price: safeCost,
     price: safePrice,
@@ -1106,6 +1114,14 @@ function saveProducts(event) {
   } else {
     products.push(updated);
   }
+
+  console.log("[SkylarkPOS] Saving product:", {
+    id: updated.id,
+    barcode: updated.barcode,
+    name: updated.name,
+    vat_category: updated.vat_category,
+    tax_rate: updated.tax_rate
+  });
 
   posStore.saveProducts(products);
   if (typeof allProducts !== "undefined") allProducts = products;
