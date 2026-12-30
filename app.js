@@ -451,22 +451,51 @@ async function submitReturn() {
     return;
   }
 
+  const lineQty = Number(line.quantity || 0);
   const alreadyReturned = Number(line.returned_qty || 0);
-  const maxReturnable = Number(line.quantity || 0) - alreadyReturned;
+  const maxReturnable = lineQty - alreadyReturned;
   if (qtyToReturn > maxReturnable) {
     alert(`Only ${maxReturnable} unit(s) eligible for return.`);
     return;
   }
 
+  const products = posStore.getProducts() || [];
+  const product = products.find(p => String(p.id) === String(productId));
+
+  // Resolve VAT category from sale line first, then product record
+  const vatSource = {
+    vat_category: line.vat_category ?? line.tax_category ?? product?.vat_category ?? product?.tax_category,
+    tax_rate: line.tax_rate ?? line.vat_rate ?? product?.tax_rate ?? product?.vat_rate
+  };
+  const vatInfo = typeof getVatInfo === "function"
+    ? getVatInfo(vatSource)
+    : (String(vatSource.vat_category || "").toLowerCase() === "exempt" || String(vatSource.vat_category || "").toLowerCase() === "zero"
+        ? { code: String(vatSource.vat_category).toLowerCase(), rate: 0 }
+        : { code: "standard", rate: 0.16 });
+
   const unitPrice = Number(line.unit_price ?? line.net_unit_price ?? 0);
-  const refundAmount = Number((qtyToReturn * unitPrice).toFixed(2));
+  const lineNetTotal = Number(line.subtotal ?? unitPrice * lineQty);
+  const unitNet = lineQty > 0 ? lineNetTotal / lineQty : unitPrice;
+
+  const lineVatTotal = line.line_vat !== undefined
+    ? Number(line.line_vat)
+    : Number((lineNetTotal * vatInfo.rate).toFixed(2));
+  const unitVat = lineQty > 0 ? lineVatTotal / lineQty : Number((unitNet * vatInfo.rate).toFixed(2));
+
+  const netRefund = Number((qtyToReturn * unitNet).toFixed(2));
+  const vatRefund = Number((qtyToReturn * unitVat).toFixed(2));
+  const refundAmount = Number((netRefund + vatRefund).toFixed(2));
 
   // 1. Update sale_items line
   line.returned_qty = alreadyReturned + qtyToReturn;
+  line.refunded_net = Number((Number(line.refunded_net || 0) + netRefund).toFixed(2));
+  line.refunded_vat = Number((Number(line.refunded_vat || 0) + vatRefund).toFixed(2));
   posStore.saveSaleItems(saleItemsAll);
 
   // 2. Update sale record
   sale.refunded_total = Number((Number(sale.refunded_total || 0) + refundAmount).toFixed(2));
+  sale.refunded_net = Number((Number(sale.refunded_net || 0) + netRefund).toFixed(2));
+  sale.refunded_vat = Number((Number(sale.refunded_vat || 0) + vatRefund).toFixed(2));
   sale.last_return_reason = reason;
   sale.last_return_by = typeof currentUser !== "undefined" && currentUser ? currentUser.name : "Cashier";
   sale.last_return_at = new Date().toISOString();
@@ -479,8 +508,6 @@ async function submitReturn() {
   posStore.saveSales(sales);
 
   // 3. Restore product stock
-  const products = posStore.getProducts() || [];
-  const product = products.find(p => String(p.id) === String(productId));
   if (product) {
     product.stock_quantity = Number(product.stock_quantity || 0) + qtyToReturn;
     posStore.saveProducts(products);
@@ -495,6 +522,9 @@ async function submitReturn() {
       product_id: productId,
       product_name: line.name || product?.name || "Item",
       quantity: qtyToReturn,
+      vat_category: vatInfo.code || "standard",
+      net_refund: netRefund,
+      vat_refund: vatRefund,
       refund_amount: refundAmount,
       reason,
       processed_by: sale.last_return_by,
@@ -507,7 +537,9 @@ async function submitReturn() {
   if (typeof renderProductsTable === "function") renderProductsTable();
   if (typeof loadReports === "function") await loadReports();
 
-  alert(`Returned ${qtyToReturn} x ${line.name || "item"} (KES ${refundAmount.toFixed(2)}). Stock restored.`);
+  alert(
+    `Returned ${qtyToReturn} x ${line.name || "item"} (KES ${refundAmount.toFixed(2)} incl. VAT ${vatRefund.toFixed(2)}). Stock restored.`
+  );
   closeReturnModal();
 }
 
