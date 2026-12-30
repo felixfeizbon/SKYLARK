@@ -1411,8 +1411,21 @@ async function saveProducts(e) {
   const sku = document.getElementById("prod-sku")?.value.trim() || "";
   const name = document.getElementById("prod-name")?.value.trim() || "";
   const supplier = document.getElementById("prod-supplier")?.value.trim() || "";
+
+  const rawVat = String(document.getElementById("prod-vat-category")?.value ?? "standard")
+    .trim()
+    .toLowerCase();
+  const vat_category =
+    rawVat === "exempt" || rawVat === "ex"
+      ? "exempt"
+      : rawVat === "zero" || rawVat === "0" || rawVat === "0%"
+      ? "zero"
+      : "standard";
+  const tax_rate = vat_category === "standard" ? 16 : 0;
+
   const cost = Number(document.getElementById("prod-cost")?.value ?? 0);
   const price = Number(document.getElementById("prod-price")?.value ?? 0);
+  const rawWholesale = document.getElementById("prod-wholesale-price")?.value ?? "";
   const stock = Number(document.getElementById("prod-stock")?.value ?? 0);
 
   if (!name) {
@@ -1422,24 +1435,41 @@ async function saveProducts(e) {
 
   const safeCost = Number.isFinite(cost) ? cost : 0;
   const safePrice = Number.isFinite(price) ? price : 0;
+  const parsedWholesale = Number(rawWholesale);
+  const safeWholesale =
+    String(rawWholesale).trim() !== "" && Number.isFinite(parsedWholesale)
+      ? parsedWholesale
+      : safePrice;
   const safeStock = Number.isFinite(stock) ? stock : 0;
 
   const list = [...posStore.getProducts()];
-  const existingIndex = list.findIndex(p => String(p.barcode || "").trim() === barcode && barcode !== "");
+  const existingIndex = list.findIndex(
+    p =>
+      (typeof editingProductId !== "undefined" &&
+        editingProductId !== null &&
+        String(p.id) === String(editingProductId)) ||
+      (barcode !== "" && String(p.barcode || "").trim() === barcode)
+  );
 
   if (existingIndex !== -1) {
+    const existing = list[existingIndex];
     list[existingIndex] = {
-      ...list[existingIndex],
+      ...existing,
       barcode,
       name,
       sku,
       supplier,
+      vat_category,
+      tax_rate,
       cost: safeCost,
       cost_price: safeCost,
       price: safePrice,
       selling_price: safePrice,
+      wholesale_price: String(rawWholesale).trim() !== "" ? safeWholesale : (existing.wholesale_price ?? safeWholesale),
       stock: safeStock,
-      stock_quantity: safeStock
+      stock_quantity: safeStock,
+      quantity: safeStock,
+      updated_at: new Date().toISOString()
     };
   } else {
     const nextId = list.length ? Math.max(...list.map(x => Number(x.id) || 0)) + 1 : 1;
@@ -1449,20 +1479,27 @@ async function saveProducts(e) {
       name,
       sku,
       supplier,
+      vat_category,
+      tax_rate,
       cost: safeCost,
       cost_price: safeCost,
       price: safePrice,
       selling_price: safePrice,
+      wholesale_price: safeWholesale,
       stock: safeStock,
-      stock_quantity: safeStock
+      stock_quantity: safeStock,
+      quantity: safeStock,
+      updated_at: new Date().toISOString()
     });
   }
 
   posStore.saveProducts(list);
+  if (typeof editingProductId !== "undefined") editingProductId = null;
   document.getElementById("product-form")?.reset();
-  await loadProducts();
+  if (typeof loadProducts === "function") await loadProducts();
   document.getElementById("prod-barcode")?.focus();
 }
+
 async function deleteProduct(id) {
   if (!currentUser || currentUser.role !== "admin") {
     alert("Only Admin can delete products.");
@@ -1470,12 +1507,11 @@ async function deleteProduct(id) {
   }
 
   if (confirm("Delete this product?")) {
-    const list = posStore.getProducts().filter(p => p.id !== id);
+    const list = posStore.getProducts().filter(p => String(p.id) !== String(id));
     posStore.saveProducts(list);
-    await loadProducts();
+    if (typeof loadProducts === "function") await loadProducts();
   }
 }
-
 // ==================== PURCHASES ====================
 async function openPurchaseModal() {
   if (typeof isAdmin === "function" && !isAdmin()) {
