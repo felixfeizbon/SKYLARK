@@ -3041,8 +3041,12 @@ function printReceipt(
     `;
   }).join("");
 
-  const discountVal = Number(totalDiscount || 0);
-  const finalTotal = Number(total ?? (grossItemsTotal - discountVal));
+const discountVal = Number(totalDiscount || 0);
+  const computedTotal = Number(Math.max(0, grossItemsTotal - discountVal).toFixed(2));
+  const finalTotal = items.length > 0 ? computedTotal : Number(total ?? 0);
+  const effectiveChange = isCash
+    ? Number((Number(cashTendered || 0) - finalTotal).toFixed(2))
+    : Number(cashChange || 0);
 
   receiptDiv.innerHTML = `
     <div style="width:100%; max-width:74mm; margin:0 auto; font-family:Consolas, monospace; color:#000;">
@@ -3123,7 +3127,7 @@ function printReceipt(
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
           <span style="white-space:nowrap;">Change:</span>
-          <span style="white-space:nowrap;">${isCash ? `KES ${Number(cashChange).toFixed(2)}` : "-"}</span>
+          <span style="white-space:nowrap;">${isCash ? `KES ${effectiveChange.toFixed(2)}` : "-"}</span>
         </div>
         <div style="margin-top:4px;">Paid via: ${String(method).toUpperCase()} (${ref})</div>
         <div style="margin-top:2px;">You Were Served By: ${servedBy}</div>
