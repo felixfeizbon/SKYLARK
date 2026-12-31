@@ -1821,14 +1821,29 @@ function notifyItemAdded(productName, qty, unitPrice) {
 function recalcCartItem(item) {
   const basePrice = Number(item.unit_price || 0);
   const discPerUnit = Math.max(0, Math.min(basePrice, Number(item.discount_per_unit || 0)));
-  const netPrice = Math.max(0, basePrice - discPerUnit);
+  const netPrice = Number(Math.max(0, basePrice - discPerUnit).toFixed(2));
+  const qty = Math.max(1, Number(item.quantity || 1));
+  const subtotal = Number((netPrice * qty).toFixed(2));
+
+  const vatInfo = typeof getVatInfo === "function"
+    ? getVatInfo(item)
+    : { code: "standard", label: "16%", rate: 0.16 };
+
+  const lineVat = Number((subtotal * Number(vatInfo.rate || 0)).toFixed(2));
+  const lineTotal = Number((subtotal + lineVat).toFixed(2));
+
+  item.quantity = qty;
   item.discount_per_unit = discPerUnit;
   item.net_unit_price = netPrice;
-  item.subtotal = netPrice * Number(item.quantity || 1);
+  item.subtotal = subtotal;
+  item.vat_category = vatInfo.code;
+  item.tax_rate = vatInfo.code === "standard" ? 16 : 0;
+  item.line_vat = lineVat;
+  item.line_total = lineTotal;
 }
 
 function applyItemDiscount(productId) {
-  const item = cart.find(i => i.product_id === productId);
+  const item = cart.find(i => String(i.product_id ?? i.id) === String(productId));
   if (!item) return;
 
   const currentDisc = Number(item.discount_per_unit || 0);
@@ -1850,7 +1865,7 @@ function applyItemDiscount(productId) {
     return;
   }
 
-  item.discount_per_unit = disc;
+  item.discount_per_unit = Number(disc.toFixed(2));
   recalcCartItem(item);
   renderCart();
 }
