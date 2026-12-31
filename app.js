@@ -3225,6 +3225,18 @@ const discountVal = Number(totalDiscount || 0);
   document.title = previousTitle;
 }
 
+function formatInvoiceDateTaken(value, fallbackValue) {
+  const raw = value || fallbackValue;
+  if (!raw) return "-";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return String(raw);
+  return d.toLocaleDateString("en-KE", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+}
+
 // ==================== PRINTABLE INVOICES ====================
 function printInvoice(inv) {
   const printArea = document.getElementById("receipt-print-area");
@@ -3235,6 +3247,7 @@ function printInvoice(inv) {
 
   const isPaid = String(inv.status || "").toUpperCase() === "PAID";
   const discountAmount = Number(inv.total_discount || 0);
+  const items = Array.isArray(inv.items) ? inv.items : [];
 
   let subtotalExVat = 0;
   let vat16Total = 0;
@@ -3242,13 +3255,19 @@ function printInvoice(inv) {
   let exemptTotal = 0;
   let grossTotal = 0;
 
-  const rowsHtml = inv.items.map((item, idx) => {
+  const rowsHtml = items.map((item, idx) => {
     const qty = Number(item.quantity || 0);
-    const unitPrice = Number(item.unit_price || 0);
+    const unitPrice = Number(item.net_unit_price ?? item.unit_price ?? 0);
     const lineNet = Number(item.subtotal ?? unitPrice * qty);
-    const vat = getVatInfo(item);
+    const vat = typeof getVatInfo === "function"
+      ? getVatInfo(item)
+      : { code: "standard", label: "16%", rate: 0.16 };
     const lineVat = Number(item.line_vat ?? lineNet * vat.rate);
     const lineGross = Number(item.line_total ?? lineNet + lineVat);
+    const dateTaken = formatInvoiceDateTaken(
+      item.taken_at ?? item.date_taken ?? item.added_at ?? item.created_at,
+      inv.created_at
+    );
 
     subtotalExVat += lineNet;
     grossTotal += lineGross;
@@ -3265,6 +3284,7 @@ function printInvoice(inv) {
       <tr>
         <td style="padding:8px; border:1px solid #cbd5e1;">${idx + 1}</td>
         <td style="padding:8px; border:1px solid #cbd5e1;">${item.name}</td>
+        <td style="padding:8px; border:1px solid #cbd5e1; white-space:nowrap;">${dateTaken}</td>
         <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${qty}</td>
         <td style="padding:8px; border:1px solid #cbd5e1; text-align:center;">${vat.label}</td>
         <td style="padding:8px; border:1px solid #cbd5e1; text-align:right;">${unitPrice.toFixed(2)}</td>
@@ -3334,12 +3354,13 @@ function printInvoice(inv) {
       <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:16px;">
         <thead>
           <tr style="background:#f1f5f9;">
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:45px;">#</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:40px;">#</th>
             <th style="padding:8px; border:1px solid #cbd5e1; text-align:left;">Item Description</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:70px;">Qty</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:center; width:70px;">VAT%</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:110px;">Unit Price</th>
-            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:120px;">Total (KES)</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:left; width:105px;">Date Taken</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:65px;">Qty</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:center; width:65px;">VAT%</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:105px;">Unit Price</th>
+            <th style="padding:8px; border:1px solid #cbd5e1; text-align:right; width:115px;">Total (KES)</th>
           </tr>
         </thead>
         <tbody>
