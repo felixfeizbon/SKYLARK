@@ -3197,10 +3197,19 @@ function printReceipt(
   }).join("");
 
 const discountVal = Number(totalDiscount || 0);
-  const computedTotal = Number(Math.max(0, grossItemsTotal - discountVal).toFixed(2));
-  const finalTotal = items.length > 0 ? computedTotal : Number(total ?? 0);
+  const itemsHaveDiscount = items.some(i => Number(i.discount_per_unit || 0) > 0);
+  const baseTotal = items.length > 0 ? grossItemsTotal : Number(total ?? 0);
+
+  // If line totals are already net of discount, don't subtract totalDiscount a second time
+  const finalTotal = Number(
+    (itemsHaveDiscount && discountVal > 0 ? baseTotal : Math.max(0, baseTotal - discountVal)).toFixed(2)
+  );
+
+  const cashPaid = isCash
+    ? Number((cashTendered || finalTotal).toFixed(2))
+    : 0;
   const effectiveChange = isCash
-    ? Number((Number(cashTendered || 0) - finalTotal).toFixed(2))
+    ? Number(Math.max(0, cashPaid - finalTotal).toFixed(2))
     : Number(cashChange || 0);
 
   receiptDiv.innerHTML = `
@@ -3278,7 +3287,7 @@ const discountVal = Number(totalDiscount || 0);
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
           <span style="white-space:nowrap;">Cash:</span>
-          <span style="white-space:nowrap;">${isCash ? `KES ${Number(cashTendered).toFixed(2)}` : "-"}</span>
+         <span style="white-space:nowrap;">${isCash ? `KES ${cashPaid.toFixed(2)}` : "-"}</span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
           <span style="white-space:nowrap;">Change:</span>
