@@ -2351,9 +2351,13 @@ function calculateChange() {
       ? getVatInfo(item)
       : { code: "standard", label: "16%", rate: 0.16 };
     const lineVat = Number((item.line_vat ?? lineNet * Number(vatInfo.rate || 0)).toFixed(2));
-    const lineGross = Number((item.line_total ?? lineNet + lineVat).toFixed(2));
+    const lineGross = Number((lineNet + lineVat).toFixed(2));
     return sum + lineGross;
   }, 0);
+
+  const change = Math.max(0, Number((tendered - total).toFixed(2)));
+  changeEl.textContent = `KES ${change.toFixed(2)}`;
+}
 
   const change = Math.max(0, Number((tendered - total).toFixed(2)));
   changeEl.textContent = `KES ${change.toFixed(2)}`;
