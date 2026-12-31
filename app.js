@@ -2323,6 +2323,11 @@ function resetMpesaCheckoutFields() {
     btn.textContent = "Send Prompt";
   }
 }
+const cashInput = document.getElementById("cash-tendered");
+if (cashInput) {
+  cashInput.addEventListener("input", calculateChange);
+  cashInput.addEventListener("change", calculateChange);
+}
 function calculateChange() {
   const changeEl = document.getElementById("cash-change");
   const tenderedRaw = document.getElementById("cash-tendered")?.value ?? "";
