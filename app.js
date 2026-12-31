@@ -2321,18 +2321,49 @@ async function completeSale() {
     return;
   }
 
-  const total_amount = cart.reduce((sum, item) => sum + item.subtotal, 0);
-const totalDiscount = cart.reduce((sum, item) => {
+  let subtotalExVat = 0;
+  let totalVat = 0;
+  let total_amount = 0;
+
+  const computedItems = cart.map(item => {
+    const qty = Number(item.quantity || 1);
+    const finalUnitPrice = Number(item.net_unit_price ?? item.unit_price ?? 0);
+    const lineNet = Number((item.subtotal ?? finalUnitPrice * qty).toFixed(2));
+    const vatInfo = typeof getVatInfo === "function"
+      ? getVatInfo(item)
+      : { code: "standard", label: "16%", rate: 0.16 };
+    const lineVat = Number((lineNet * Number(vatInfo.rate || 0)).toFixed(2));
+    const lineTotal = Number((lineNet + lineVat).toFixed(2));
+
+    subtotalExVat += lineNet;
+    totalVat += lineVat;
+    total_amount += lineTotal;
+
+    return {
+      ...item,
+      vat_category: vatInfo.code,
+      tax_rate: vatInfo.code === "standard" ? 16 : 0,
+      line_vat: lineVat,
+      line_total: lineTotal
+    };
+  });
+
+  subtotalExVat = Number(subtotalExVat.toFixed(2));
+  totalVat = Number(totalVat.toFixed(2));
+  total_amount = Number(total_amount.toFixed(2));
+
+  const totalDiscount = Number(cart.reduce((sum, item) => {
     const discPerUnit = Number(item.discount_per_unit || 0);
     return sum + (discPerUnit * Number(item.quantity || 1));
-}, 0);
+  }, 0).toFixed(2));
+
   const payment_method = document.getElementById("payment-method").value;
   const transaction_ref = document.getElementById("transaction-ref").value.trim() || "CASH";
   const cashTendered = payment_method === "cash"
     ? (parseFloat(document.getElementById("cash-tendered")?.value) || total_amount)
     : 0;
   const cashChange = payment_method === "cash"
-    ? Math.max(0, cashTendered - total_amount)
+    ? Number(Math.max(0, cashTendered - total_amount).toFixed(2))
     : 0;
   const created_at = new Date().toISOString();
 
@@ -2340,21 +2371,23 @@ const totalDiscount = cart.reduce((sum, item) => {
   const saleItems = posStore.getSaleItems();
   const products = posStore.getProducts();
 
-  const saleId = sales.length ? Math.max(...sales.map(s => s.id)) + 1 : 1;
+  const saleId = sales.length ? Math.max(...sales.map(s => Number(s.id) || 0)) + 1 : 1;
 
   sales.push({
     id: saleId,
     user_id: currentUser ? currentUser.id : 1,
     cashier_name: currentUser ? currentUser.name : "Admin",
+    subtotal_ex_vat: subtotalExVat,
+    vat_amount: totalVat,
     total_amount,
     payment_method,
     transaction_ref,
     created_at
   });
 
-  let nextItemId = saleItems.length ? Math.max(...saleItems.map(i => i.id)) + 1 : 1;
+  let nextItemId = saleItems.length ? Math.max(...saleItems.map(i => Number(i.id) || 0)) + 1 : 1;
 
-  for (const item of cart) {
+  for (const item of computedItems) {
     const finalUnitPrice = Number(item.net_unit_price ?? item.unit_price ?? 0);
     saleItems.push({
       id: nextItemId++,
@@ -2364,12 +2397,20 @@ const totalDiscount = cart.reduce((sum, item) => {
       unit_price: finalUnitPrice,
       discount_per_unit: Number(item.discount_per_unit || 0),
       cost_price: item.cost_price,
-      subtotal: item.subtotal
+      vat_category: item.vat_category,
+      tax_rate: item.tax_rate,
+      subtotal: Number(item.subtotal ?? finalUnitPrice * item.quantity),
+      line_vat: item.line_vat,
+      line_total: item.line_total
     });
 
-    const prod = products.find(p => p.id === item.product_id);
+    const prod = products.find(p => String(p.id) === String(item.product_id));
     if (prod) {
-      prod.stock_quantity = Math.max(0, prod.stock_quantity - item.quantity);
+      const currentStock = Number(prod.stock_quantity ?? prod.stock ?? 0);
+      const nextStock = Math.max(0, currentStock - Number(item.quantity || 0));
+      prod.stock_quantity = nextStock;
+      prod.stock = nextStock;
+      prod.quantity = nextStock;
     }
   }
 
@@ -2378,12 +2419,22 @@ const totalDiscount = cart.reduce((sum, item) => {
   posStore.saveProducts(products);
 
   const cashierName = currentUser ? currentUser.name : "Admin";
-  printReceipt(saleId, [...cart], total_amount, payment_method, transaction_ref, created_at, cashierName, cashTendered, cashChange, totalDiscount);
+  printReceipt(
+    saleId,
+    computedItems,
+    total_amount,
+    payment_method,
+    transaction_ref,
+    created_at,
+    cashierName,
+    cashTendered,
+    cashChange,
+    totalDiscount
+  );
   clearCart();
   await loadProducts();
-  document.getElementById("pos-search").focus();
+  document.getElementById("pos-search")?.focus();
 }
-
 function toggleCustomReportDeleteDates() {
   const period = document.getElementById("report-delete-period")?.value;
   const fromEl = document.getElementById("report-delete-from");
