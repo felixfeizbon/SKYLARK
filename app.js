@@ -2954,8 +2954,10 @@ function createInvoiceFromCart() {
 
   const trimmedName = clientName.trim();
   const normalizedName = trimmedName.toLowerCase();
-  const todayStamp = new Date().toISOString().slice(0, 10);
+  const nowIso = new Date().toISOString();
+  const todayStamp = nowIso.slice(0, 10);
   const invoices = typeof posStore.getInvoices === "function" ? posStore.getInvoices() : [];
+  const products = typeof posStore.getProducts === "function" ? (posStore.getProducts() || []) : [];
 
   const existingOpenInvoice = invoices.find(inv => {
     if (String(inv.status || "").toLowerCase() !== "unpaid") return false;
@@ -2965,15 +2967,84 @@ function createInvoiceFromCart() {
     return String(inv.customer_name || "").trim().toLowerCase() === normalizedName;
   });
 
-  const newLineItems = cart.map(item => ({
-    date: todayStamp,
-    product_id: item.product_id,
-    name: item.name,
-    quantity: item.quantity,
-    unit_price: Number(item.net_unit_price ?? item.unit_price ?? 0),
-    discount_per_unit: Number(item.discount_per_unit || 0),
-    subtotal: Number(item.subtotal || 0)
-  }));
+  const newLineItems = cart.map(item => {
+    const prod = products.find(p =>
+      (item.product_id != null && String(p.id) === String(item.product_id)) ||
+      (item.barcode && String(p.barcode || "") === String(item.barcode))
+    );
+
+    const qty = Number(item.quantity || 1);
+    const unitPrice = Number(item.net_unit_price ?? item.unit_price ?? 0);
+    const lineNet = Number((item.subtotal ?? unitPrice * qty).toFixed(2));
+
+    const vatSource = {
+      vat_category: prod?.vat_category ?? item.vat_category ?? item.tax_category,
+      tax_rate: prod?.tax_rate ?? item.tax_rate ?? item.vat_rate
+    };
+    const vatInfo = typeof getVatInfo === "function"
+      ? getVatInfo(vatSource)
+      : { code: "standard", label: "16%", rate: 0.16 };
+
+    const lineVat = Number((lineNet * Number(vatInfo.rate || 0)).toFixed(2));
+    const lineTotal = Number((lineNet + lineVat).toFixed(2));
+    const takenAt = item.taken_at || item.date_taken || nowIso;
+
+    return {
+      date: todayStamp,
+      taken_at: takenAt,
+      date_taken: takenAt,
+      product_id: item.product_id,
+      barcode: item.barcode || prod?.barcode || "",
+      name: item.name,
+      quantity: qty,
+      unit_price: unitPrice,
+      discount_per_unit: Number(item.discount_per_unit || 0),
+      vat_category: vatInfo.code,
+      tax_rate: vatInfo.code === "standard" ? 16 : 0,
+      subtotal: lineNet,
+      line_vat: lineVat,
+      line_total: lineTotal
+    };
+  });
+
+  const recalculateInvoiceTotals = (inv) => {
+    const items = Array.isArray(inv.items) ? inv.items : [];
+    let subtotalExVat = 0;
+    let vatAmount = 0;
+    let grossTotal = 0;
+    let totalDiscount = 0;
+
+    for (const i of items) {
+      const qty = Number(i.quantity || 1);
+      const unitPrice = Number(i.unit_price || 0);
+      const lineNet = Number((i.subtotal ?? unitPrice * qty).toFixed(2));
+      const vatInfo = typeof getVatInfo === "function"
+        ? getVatInfo(i)
+        : { code: "standard", label: "16%", rate: 0.16 };
+      const lineVat = Number((i.line_vat ?? lineNet * Number(vatInfo.rate || 0)).toFixed(2));
+      const lineTotal = Number((i.line_total ?? lineNet + lineVat).toFixed(2));
+
+      i.vat_category = vatInfo.code;
+      i.tax_rate = vatInfo.code === "standard" ? 16 : 0;
+      i.line_vat = lineVat;
+      i.line_total = lineTotal;
+
+      subtotalExVat += lineNet;
+      vatAmount += lineVat;
+      grossTotal += lineTotal;
+      totalDiscount += Number(i.discount_per_unit || 0) * qty;
+    }
+
+    inv.subtotal_ex_vat = Number(subtotalExVat.toFixed(2));
+    inv.vat_amount = Number(vatAmount.toFixed(2));
+    inv.total_discount = Number(totalDiscount.toFixed(2));
+    inv.total_amount = Number(Math.max(0, grossTotal - inv.total_discount).toFixed(2));
+
+    const paidAmount = Number(inv.amount_paid || 0);
+    inv.balance_due = String(inv.status || "").toLowerCase() === "paid"
+      ? 0
+      : Number(Math.max(0, inv.total_amount - paidAmount).toFixed(2));
+  };
 
   let targetInvoice = existingOpenInvoice;
 
@@ -2985,15 +3056,8 @@ function createInvoiceFromCart() {
       targetInvoice.customer_id = customer.id;
     }
     targetInvoice.items.push(...newLineItems);
-    targetInvoice.total_discount = targetInvoice.items.reduce(
-      (sum, i) => sum + (Number(i.discount_per_unit || 0) * Number(i.quantity || 1)),
-      0
-    );
-    targetInvoice.total_amount = targetInvoice.items.reduce(
-      (sum, i) => sum + Number(i.subtotal || 0),
-      0
-    );
-    targetInvoice.updated_at = new Date().toISOString();
+    recalculateInvoiceTotals(targetInvoice);
+    targetInvoice.updated_at = nowIso;
     targetInvoice.updated_by = currentUser ? currentUser.name : "Admin";
   } else {
     const dueDaysInput = prompt("Payment due in how many days? (Enter 0 for Due on Receipt):", "14");
@@ -3012,16 +3076,13 @@ function createInvoiceFromCart() {
       customer_pin: customer ? (customer.kra_pin || "") : "",
       customer_address: customer ? (customer.address || "") : "",
       items: newLineItems,
-      total_discount: newLineItems.reduce(
-        (sum, i) => sum + (Number(i.discount_per_unit || 0) * Number(i.quantity || 1)),
-        0
-      ),
-      total_amount: newLineItems.reduce((sum, i) => sum + Number(i.subtotal || 0), 0),
+      amount_paid: 0,
       status: "Unpaid",
       issued_by: currentUser ? currentUser.name : "Admin",
       created_at: createdAt.toISOString(),
       due_date: dueDate.toISOString().slice(0, 10)
     };
+    recalculateInvoiceTotals(targetInvoice);
     invoices.push(targetInvoice);
   }
 
