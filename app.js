@@ -2309,10 +2309,24 @@ function resetMpesaCheckoutFields() {
   }
 }
 function calculateChange() {
-  const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
-  const tendered = parseFloat(document.getElementById("cash-tendered").value) || 0;
-  const change = Math.max(0, tendered - total);
-  document.getElementById("cash-change").textContent = `KES ${change.toFixed(2)}`;
+  const total = cart.reduce((sum, item) => {
+    const qty = Number(item.quantity || 1);
+    const unitPrice = Number(item.net_unit_price ?? item.unit_price ?? 0);
+    const lineNet = Number(item.subtotal ?? unitPrice * qty);
+    const vatInfo = typeof getVatInfo === "function"
+      ? getVatInfo(item)
+      : { code: "standard", label: "16%", rate: 0.16 };
+    const lineVat = Number(item.line_vat ?? lineNet * Number(vatInfo.rate || 0));
+    const lineGross = Number(item.line_total ?? lineNet + lineVat);
+    return sum + lineGross;
+  }, 0);
+
+  const tendered = parseFloat(document.getElementById("cash-tendered")?.value) || 0;
+  const change = tendered > 0 ? Math.max(0, Number((tendered - total).toFixed(2))) : 0;
+  const changeEl = document.getElementById("cash-change");
+  if (changeEl) {
+    changeEl.textContent = `KES ${change.toFixed(2)}`;
+  }
 }
 
 async function completeSale() {
