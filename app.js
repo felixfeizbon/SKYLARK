@@ -2059,6 +2059,10 @@ function renderCart() {
     return;
   }
 
+  if (Array.isArray(cart) && typeof recalcCartItem === "function") {
+    cart.forEach(item => recalcCartItem(item));
+  }
+
   let grandTotal = 0;
 
   container.innerHTML = cart.map(item => {
